@@ -41,6 +41,8 @@ export const GESTURE_LIST: VocabEntry<GestureId>[] = [
   { id: 'coverEars', label: 'Cover ears', desc: 'both hands clamped over the ears' },
   { id: 'eat', label: 'Eat', desc: 'hand to mouth and back, chewing (bites whatever they hold)' },
   { id: 'drink', label: 'Drink', desc: 'hand at the mouth, tipping back whatever they hold' },
+  { id: 'aim', label: 'Aim', desc: 'turns side on and holds their prop straight out at "lookAt": a gun on someone, a hold-up' },
+  { id: 'cuffed', label: 'Handcuffed', desc: 'wrists together in front: under arrest (lasts the beat, so repeat it while they stay cuffed)' },
 ];
 
 export const ACTION_LIST: VocabEntry<ActionId>[] = [
@@ -52,6 +54,8 @@ export const ACTION_LIST: VocabEntry<ActionId>[] = [
   { id: 'dance', label: 'Dance', desc: 'dances from side to side, arms going, for the whole beat' },
   { id: 'vomit', label: 'Vomit', desc: 'leans over and throws up, with the sound' },
   { id: 'throw', label: 'Throw', desc: 'winds up and throws whatever they hold at "lookAt", or out of shot' },
+  { id: 'shoot', label: 'Shoot', desc: 'aims their gun at "lookAt" and fires: muzzle flash, recoil and a gunshot (they pull a pistol if they hold no gun)' },
+  { id: 'punch', label: 'Punch', desc: 'walks up to "lookAt" and punches them, with a thud' },
 ];
 
 export const SHOT_LIST: VocabEntry<ShotType>[] = [
@@ -76,6 +80,11 @@ export const SFX_LIST: VocabEntry<SfxId>[] = [
   { id: 'doorbell', label: 'Doorbell', desc: 'ding-dong' },
   { id: 'cheer', label: 'Cheer', desc: 'small crowd cheering' },
   { id: 'vomit', label: 'Vomit', desc: 'gross retching' },
+  { id: 'gunshot', label: 'Gunshot', desc: 'a single gunshot (the "shoot" action plays its own)' },
+  { id: 'siren', label: 'Siren', desc: 'police siren wailing' },
+  { id: 'screech', label: 'Tyre screech', desc: 'tyres screeching' },
+  { id: 'helicopter', label: 'Helicopter', desc: 'helicopter blades chopping' },
+  { id: 'alarm', label: 'Alarm', desc: 'a bank or burglar alarm ringing' },
 ];
 
 export const EFFECT_LIST: VocabEntry<ScreenEffect>[] = [
@@ -89,6 +98,7 @@ export const BURST_LIST: VocabEntry<BurstId>[] = [
   { id: 'explosion', label: 'Explosion', desc: 'a fireball, then smoke' },
   { id: 'poof', label: 'Poof', desc: 'a small white cloud, for things appearing and vanishing' },
   { id: 'debris', label: 'Debris', desc: 'bits of wreckage flying out and falling' },
+  { id: 'muzzle', label: 'Muzzle flash', desc: 'a quick flash at the end of a gun (the "shoot" action adds its own)' },
 ];
 
 export const CROWD_LIST: VocabEntry<CrowdReaction>[] = [

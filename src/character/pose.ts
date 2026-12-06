@@ -121,6 +121,11 @@ export function poseArms(g: BodyGeo, gesture: GestureId, lead: -1 | 1, t: number
       // Props sit above the hand, so a drink is held low and out to the side, tipped in toward the mouth.
       case 'drink':
         return side === 1 ? { ...reach(g, side, [mouth[0] + lead * g.headRx * 0.5, mouth[1] + g.headRy * 0.22], 0.16, 'out', true), tilt: lead * -62 } : restArm(g, side);
+      // The prop hand does the aiming; the timeline turns them side on for it.
+      case 'aim':
+        return side === 1 ? aimArms(g, lead)[1] : restArm(g, side);
+      case 'cuffed':
+        return reach(g, side, [g.cx + side * 9, g.torsoBottom - (g.isAdult ? 44 : 24)], 0.3, 'down');
       case 'cross': {
         // Folded across the chest; on kids that's below the chin, the only bit of chest the head doesn't cover.
         const y = g.isAdult ? g.torsoTop + (g.torsoBottom - g.torsoTop) * 0.38 : g.torsoBottom - 32;
@@ -183,6 +188,13 @@ export function throwArms(g: BodyGeo, toward: -1 | 1, t: number, release: number
   const len = dist(armGeo(g, 1).start, handPos(g, 1));
   if (t < release) return [restArm(g, -1), reach(g, 1, swing(g, 1, 172, 1.05), 0.14, 'out')];
   return [restArm(g, -1), reach(g, 1, [g.cx + toward * (g.shoulder + len * 0.9), g.shoulderY - 8], 0.05, 'down')];
+}
+
+/** Their prop held straight out at someone; `kick` (0..1) is a gun's recoil jerking it up. Kids aim under their big heads. */
+export function aimArms(g: BodyGeo, toward: -1 | 1, kick = 0): ArmsPose {
+  const len = dist(armGeo(g, 1).start, handPos(g, 1));
+  const y = g.shoulderY + (g.isAdult ? 8 : len * 0.42) - kick * 24;
+  return [restArm(g, -1), { ...reach(g, 1, [g.cx + toward * (g.shoulder + len * 0.95), y], 0.04, 'down', true), tilt: -kick * 14 }];
 }
 
 /** Handing something over: the prop hand (side 1) reaches out toward `toward`, across the body if need be. */

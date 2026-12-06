@@ -104,6 +104,18 @@ function stingBuffer(ctx: Ctx): AudioBuffer {
   return b;
 }
 
+/** Wobbles `target` (a pitch or a volume) `rate` times a second for `dur`. */
+function wobble(ctx: Ctx, target: AudioParam, when: number, dur: number, rate: number, depth: number, type: OscillatorType = 'sine') {
+  const lfo = ctx.createOscillator();
+  const amount = ctx.createGain();
+  lfo.type = type;
+  lfo.frequency.value = rate;
+  amount.gain.value = depth;
+  lfo.connect(amount).connect(target);
+  lfo.start(when);
+  lfo.stop(when + dur);
+}
+
 /* -------------------------------------------------------------- the effects */
 
 export function playSfx(ctx: Ctx, dest: AudioNode, id: string, when: number): void {
@@ -210,6 +222,31 @@ export function playSfx(ctx: Ctx, dest: AudioNode, id: string, when: number): vo
       noise(ctx, t + 0.15, 0.9, env(ctx, dest, t + 0.15, 0.22, 0.04, 0.9), 'lowpass', 900, 300);
       break;
     }
+    case 'gunshot':
+      noise(ctx, t, 0.24, env(ctx, dest, t, 0.95, 0.001, 0.22), 'lowpass', 4200, 500);
+      osc(ctx, 'sine', 160, t, 0.16, env(ctx, dest, t, 0.8, 0.001, 0.16), 42);
+      break;
+    case 'siren': {
+      const g = env(ctx, dest, t, 0.22, 0.08, 1.9);
+      wobble(ctx, osc(ctx, 'triangle', 820, t, 2, g).frequency, t, 2, 1.4, 190);
+      break;
+    }
+    case 'screech':
+      noise(ctx, t, 0.8, env(ctx, dest, t, 0.3, 0.03, 0.75), 'bandpass', 2300, 1500, 9);
+      osc(ctx, 'sawtooth', 1750, t, 0.8, env(ctx, dest, t, 0.07, 0.03, 0.75), 1250);
+      break;
+    case 'helicopter': {
+      const g = env(ctx, dest, t, 0.4, 0.3, 1.7);
+      noise(ctx, t, 2, g, 'lowpass', 520);
+      wobble(ctx, g.gain, t, 2, 13, 0.3, 'square');
+      break;
+    }
+    case 'alarm': {
+      const g = env(ctx, dest, t, 0.16, 0.02, 1.6);
+      osc(ctx, 'square', 930, t, 1.6, g);
+      wobble(ctx, g.gain, t, 1.6, 9, 0.14, 'square');
+      break;
+    }
     case 'sting': {
       const src = ctx.createBufferSource();
       src.buffer = stingBuffer(ctx);
@@ -226,5 +263,5 @@ export function playSfx(ctx: Ctx, dest: AudioNode, id: string, when: number): vo
 
 /** Rough length of each effect, so the player knows when it has finished. */
 export function sfxDuration(id: string): number {
-  return id === 'sting' ? 2.4 : id === 'explosion' ? 2 : id === 'cheer' ? 1.6 : id === 'doorbell' ? 1.4 : id === 'vomit' ? 1.2 : 1;
+  return id === 'sting' ? 2.4 : id === 'explosion' || id === 'siren' || id === 'helicopter' ? 2 : id === 'alarm' ? 1.7 : id === 'cheer' ? 1.6 : id === 'doorbell' ? 1.4 : id === 'vomit' ? 1.2 : 1;
 }

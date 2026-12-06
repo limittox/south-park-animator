@@ -74,10 +74,12 @@ export type GestureId =
   | 'grab'
   | 'coverEars'
   | 'eat'
-  | 'drink';
+  | 'drink'
+  | 'aim'
+  | 'cuffed';
 
 /** One-shot body actions. Entrances and exits are moves, not actions. */
-export type ActionId = 'jump' | 'shake' | 'faint' | 'spin' | 'bounce' | 'dance' | 'vomit' | 'throw';
+export type ActionId = 'jump' | 'shake' | 'faint' | 'spin' | 'bounce' | 'dance' | 'vomit' | 'throw' | 'shoot' | 'punch';
 
 export type ShotType = 'wide' | 'medium' | 'close';
 
@@ -129,11 +131,16 @@ export type SfxId =
   | 'sting'
   | 'doorbell'
   | 'cheer'
-  | 'vomit';
+  | 'vomit'
+  | 'gunshot'
+  | 'siren'
+  | 'screech'
+  | 'helicopter'
+  | 'alarm';
 
 export type ScreenEffect = 'shake' | 'flash';
 
-export type BurstId = 'smoke' | 'fire' | 'explosion' | 'poof' | 'debris';
+export type BurstId = 'smoke' | 'fire' | 'explosion' | 'poof' | 'debris' | 'muzzle';
 
 /** How a crowd of extras takes something. */
 export type CrowdReaction = 'cheer' | 'gasp' | 'boo' | 'panic';
@@ -155,7 +162,7 @@ export interface Beat {
   reactions?: Record<string, MoodId>;
   /** Arm pose of `who` during the beat. */
   gesture?: GestureId;
-  /** One-shot body action of `who` at the start of the beat. "throw" sends their prop at `lookAt`. */
+  /** One-shot body action of `who` at the start of the beat. "throw" sends their prop at `lookAt`; "shoot" and "punch" are aimed at `lookAt`. */
   action?: ActionId;
   /** Cast ids who do the same gesture, action and hold at the same time. */
   also?: string[];
@@ -219,9 +226,9 @@ export interface Blocking {
   face?: string;
 }
 
-export type VehicleType = 'car' | 'police' | 'bus';
+export type VehicleType = 'car' | 'police' | 'bus' | 'ambulance' | 'truck' | 'boat' | 'helicopter';
 
-/** A car or bus. It drives with moves (who = its id) and people get in and out of it. */
+/** A car, bus, boat or helicopter. It drives with moves (who = its id) and people get in and out of it. */
 export interface Vehicle {
   id: string;
   type: VehicleType;
@@ -292,9 +299,11 @@ export interface KitSet {
   floor: string;
   floorStyle: 'plain' | 'boards' | 'tiles' | 'carpet' | 'checker';
   /** Exterior ground. */
-  ground: 'snow' | 'grass' | 'road' | 'sidewalk' | 'dirt' | 'sand';
+  ground: 'snow' | 'grass' | 'road' | 'sidewalk' | 'dirt' | 'sand' | 'water' | 'dock';
   /** Exterior far layer. */
-  backdrop: 'mountains' | 'town' | 'forest' | 'city' | 'none';
+  backdrop: 'mountains' | 'town' | 'forest' | 'city' | 'ocean' | 'none';
+  /** A hot place: no snow on the roads, roofs or trees. */
+  warm?: boolean;
   /** Optional sky colour override (exterior). */
   sky?: string;
   pieces: KitPiece[];

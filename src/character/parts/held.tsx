@@ -34,6 +34,9 @@ export function wrapSign(text: string, max = 12): string[] {
   return lines.slice(0, 3);
 }
 
+/** Guns, and how far past the hand each one's muzzle is. */
+export const GUN_MUZZLE: Record<string, number> = { pistol: 62, rifle: 116 };
+
 export const HELD: HeldDef[] = [
   { id: 'none', name: 'Empty Hands', quip: 'Hands free for high-fives. Nobody has offered one. Yet.' },
   {
@@ -963,6 +966,169 @@ export const HELD: HeldDef[] = [
           <rect x={x - 36} y={y - 60} width={72} height={12} fill={O} />
           <path d={`M ${x - 36} ${y - 40} L ${x - 4} ${y - 40} M ${x - 36} ${y - 30} L ${x - 4} ${y - 30} M ${x - 36} ${y - 20} L ${x - 4} ${y - 20} M ${x - 36} ${y - 10} L ${x - 4} ${y - 10}`} stroke={shade(c.color, -0.4)} strokeWidth={3} />
           <rect x={x + 6} y={y - 42} width={30} height={32} fill={shade(c.color, -0.25)} />
+        </g>
+      );
+    },
+  },
+  {
+    id: 'pistol',
+    name: 'Pistol',
+    quip: 'Strictly a prop. The safety is on and so is the lawyer.',
+    defaultColor: '#3d3d44',
+    render: (c) => {
+      const [x, y] = hand(c);
+      return (
+        <g>
+          <path d={`M ${x - 8} ${y - 14} L ${x + 12} ${y - 14} L ${x + 6} ${y + 18} L ${x - 13} ${y + 18} Z`} {...f(shade(c.color, -0.3))} />
+          <path d={`M ${x + 11} ${y - 12} q 3 15 17 9 l 0 -9`} fill="none" stroke={O} strokeWidth={3} strokeLinecap="round" />
+          <rect x={x - 16} y={y - 31} width={GUN_MUZZLE.pistol + 8} height={19} rx={3} {...f(c.color)} />
+          <rect x={x + GUN_MUZZLE.pistol - 9} y={y - 27} width={9} height={10} {...f(shade(c.color, -0.35))} strokeWidth={2} />
+          <path d={`M ${x - 8} ${y - 25} h 12 M ${x + 26} ${y - 22} h 18`} stroke={shade(c.color, 0.34)} strokeWidth={2.4} strokeLinecap="round" />
+          <rect x={x - 12} y={y - 35} width={7} height={5} fill={O} />
+        </g>
+      );
+    },
+  },
+  {
+    id: 'rifle',
+    name: 'Rifle',
+    quip: 'Bought for home defence. The home has never once been attacked.',
+    defaultColor: '#4a4a52',
+    render: (c) => {
+      const [x, y] = hand(c);
+      const wood = '#8a5530';
+      return (
+        <g>
+          <path d={`M ${x - 12} ${y - 30} L ${x - 62} ${y - 24} L ${x - 66} ${y + 2} L ${x - 44} ${y + 2} L ${x - 14} ${y - 12} Z`} {...f(wood)} />
+          <path d={`M ${x - 6} ${y - 14} L ${x + 12} ${y - 14} L ${x + 6} ${y + 18} L ${x - 12} ${y + 18} Z`} {...f(shade(c.color, -0.3))} />
+          <path d={`M ${x + 24} ${y - 12} L ${x + 46} ${y - 12} L ${x + 52} ${y + 20} L ${x + 34} ${y + 22} Z`} {...f(shade(c.color, -0.2))} />
+          <rect x={x - 16} y={y - 32} width={84} height={20} rx={3} {...f(c.color)} />
+          <rect x={x + 60} y={y - 30} width={34} height={14} rx={3} {...f(wood)} />
+          <rect x={x + 92} y={y - 27} width={GUN_MUZZLE.rifle - 92} height={8} {...f(shade(c.color, -0.35))} strokeWidth={2} />
+          <rect x={x + 8} y={y - 40} width={30} height={8} rx={2} {...f(shade(c.color, -0.2))} strokeWidth={2} />
+          <path d={`M ${x - 6} ${y - 25} h 16 M ${x + 30} ${y - 22} h 22`} stroke={shade(c.color, 0.34)} strokeWidth={2.4} strokeLinecap="round" />
+        </g>
+      );
+    },
+  },
+  {
+    id: 'duffel',
+    name: 'Duffel Bag',
+    quip: 'Gym clothes. Definitely gym clothes. Please stop asking.',
+    defaultColor: '#3a4a3a',
+    render: (c) => {
+      const [x, y] = hand(c);
+      const cx = x + 30;
+      return (
+        <g>
+          <path d={`M ${cx - 30} ${y - 46} Q ${x} ${y + 6} ${cx + 30} ${y - 46}`} fill="none" stroke={O} strokeWidth={9} strokeLinecap="round" />
+          <path d={`M ${cx - 30} ${y - 46} Q ${x} ${y + 6} ${cx + 30} ${y - 46}`} fill="none" stroke={shade(c.color, -0.3)} strokeWidth={5} strokeLinecap="round" />
+          <rect x={cx - 26} y={y - 104} width={30} height={22} rx={2} {...f('#7fbf3f')} strokeWidth={2} transform={`rotate(-12 ${cx - 12} ${y - 92})`} />
+          <rect x={cx - 2} y={y - 108} width={30} height={22} rx={2} {...f('#7fbf3f')} strokeWidth={2} transform={`rotate(9 ${cx + 12} ${y - 96})`} />
+          <rect x={cx - 62} y={y - 92} width={124} height={62} rx={26} {...f(c.color)} />
+          <path d={`M ${cx - 44} ${y - 84} L ${cx + 44} ${y - 84}`} stroke={shade(c.color, 0.4)} strokeWidth={4} strokeDasharray="7 5" strokeLinecap="round" />
+          <path d={`M ${cx - 34} ${y - 78} v 46 M ${cx + 34} ${y - 78} v 46`} stroke={shade(c.color, -0.3)} strokeWidth={6} />
+          <rect x={cx + 40} y={y - 88} width={10} height={8} rx={2} fill="#c9c9c9" stroke={O} strokeWidth={1.5} />
+        </g>
+      );
+    },
+  },
+  {
+    id: 'statue',
+    name: 'Bronze Statue',
+    lean: 8,
+    quip: 'Priceless, apparently. Looks like a bowling trophy that gave up.',
+    defaultColor: '#b07a3a',
+    render: (c) => {
+      const [x, y] = hand(c);
+      const cx = x + 6;
+      const dark = shade(c.color, -0.28);
+      return (
+        <g>
+          <rect x={cx - 24} y={y - 20} width={48} height={22} rx={3} {...f(dark)} />
+          <path d={`M ${cx - 16} ${y - 20} Q ${cx - 20} ${y - 56} ${cx - 8} ${y - 70} L ${cx + 8} ${y - 70} Q ${cx + 20} ${y - 56} ${cx + 16} ${y - 20} Z`} {...f(c.color)} />
+          <path d={`M ${cx - 15} ${y - 58} L ${cx - 34} ${y - 88} L ${cx - 25} ${y - 94} L ${cx - 5} ${y - 66} Z M ${cx + 15} ${y - 58} L ${cx + 34} ${y - 88} L ${cx + 25} ${y - 94} L ${cx + 5} ${y - 66} Z`} {...f(c.color)} />
+          <circle cx={cx} cy={y - 84} r={14} {...f(c.color)} />
+          <path d={`M ${cx + 4} ${y - 30} Q ${cx + 10} ${y - 48} ${cx + 4} ${y - 62} M ${cx + 5} ${y - 90} q 5 6 0 12`} fill="none" stroke={shade(c.color, 0.4)} strokeWidth={3} strokeLinecap="round" />
+        </g>
+      );
+    },
+  },
+  {
+    id: 'drive',
+    name: 'Hard Drive',
+    quip: 'Four terabytes of secrets and one folder called "taxes".',
+    defaultColor: '#8d939b',
+    render: (c) => {
+      const [x, y] = hand(c);
+      return (
+        <g transform={`rotate(-10 ${x} ${y})`}>
+          <rect x={x - 22} y={y - 66} width={50} height={68} rx={6} {...f(c.color)} />
+          <rect x={x - 15} y={y - 58} width={36} height={26} rx={2} fill="#f4f4f4" stroke={O} strokeWidth={1.5} />
+          <path d={`M ${x - 10} ${y - 50} h 26 M ${x - 10} ${y - 42} h 18`} stroke="#8d939b" strokeWidth={2.4} strokeLinecap="round" />
+          <circle cx={x + 16} cy={y - 10} r={4} fill="#3ec46d" stroke={O} strokeWidth={1.5} />
+          <path d={`M ${x - 14} ${y - 10} h 16`} stroke={shade(c.color, -0.35)} strokeWidth={3} strokeLinecap="round" />
+        </g>
+      );
+    },
+  },
+  {
+    id: 'brick',
+    name: 'Wrapped Package',
+    quip: 'Flour. For baking. A truly staggering amount of baking.',
+    defaultColor: '#f2efe6',
+    render: (c) => {
+      const [x, y] = hand(c);
+      const tape = '#c9a35a';
+      return (
+        <g transform={`rotate(-8 ${x} ${y})`}>
+          <rect x={x - 30} y={y - 52} width={76} height={50} rx={5} {...f(c.color)} />
+          <rect x={x - 30} y={y - 33} width={76} height={12} fill={tape} />
+          <rect x={x + 2} y={y - 52} width={12} height={50} fill={tape} />
+          <rect x={x - 30} y={y - 52} width={76} height={50} rx={5} fill="none" stroke={O} strokeWidth={3} />
+          <path d={`M ${x - 22} ${y - 44} h 14 M ${x + 24} ${y - 12} h 14`} stroke={shade(c.color, -0.2)} strokeWidth={3} strokeLinecap="round" />
+        </g>
+      );
+    },
+  },
+  {
+    id: 'pills',
+    name: 'Pill Bottle',
+    quip: 'Take two and call nobody. The label has been peeled off.',
+    defaultColor: '#f0742a',
+    render: (c) => {
+      const [x, y] = hand(c);
+      return (
+        <g transform={`rotate(-8 ${x} ${y})`}>
+          <rect x={x - 14} y={y - 52} width={36} height={56} rx={5} {...f(c.color)} />
+          <rect x={x - 14} y={y - 38} width={36} height={26} fill="#f4f4f4" stroke={O} strokeWidth={1.5} />
+          <path d={`M ${x - 8} ${y - 30} h 22 M ${x - 8} ${y - 22} h 14`} stroke="#8d939b" strokeWidth={2.4} strokeLinecap="round" />
+          <rect x={x - 17} y={y - 66} width={42} height={16} rx={3} {...f('#f4f4f4')} />
+          <path d={`M ${x - 9} ${y - 64} v 12 M ${x - 1} ${y - 64} v 12 M ${x + 7} ${y - 64} v 12 M ${x + 15} ${y - 64} v 12`} stroke="#c4c4c4" strokeWidth={2} />
+        </g>
+      );
+    },
+  },
+  {
+    id: 'handcuffs',
+    name: 'Handcuffs',
+    quip: 'You have the right to remain silent. Nobody in this town ever uses it.',
+    defaultColor: '#c9c9c9',
+    render: (c) => {
+      const [x, y] = hand(c);
+      const ring = (cx: number, cy: number) => (
+        <g>
+          <circle cx={cx} cy={cy} r={17} fill="none" stroke={O} strokeWidth={11} />
+          <circle cx={cx} cy={cy} r={17} fill="none" stroke={c.color} strokeWidth={6} />
+          <rect x={cx - 7} y={cy - 26} width={14} height={12} rx={2} fill={shade(c.color, -0.2)} stroke={O} strokeWidth={2} />
+        </g>
+      );
+      return (
+        <g>
+          <path d={`M ${x + 2} ${y - 30} q 20 -16 40 -2`} fill="none" stroke={O} strokeWidth={7} strokeDasharray="3 7" strokeLinecap="round" />
+          <path d={`M ${x + 2} ${y - 30} q 20 -16 40 -2`} fill="none" stroke={c.color} strokeWidth={3} strokeDasharray="3 7" strokeLinecap="round" />
+          {ring(x, y - 6)}
+          {ring(x + 46, y - 6)}
         </g>
       );
     },

@@ -68,7 +68,7 @@ interface RawBeat {
 interface RawScene {
   title: string;
   description: string;
-  set: { kind: 'preset'; preset: string; time?: string } | { kind: 'kit'; place: 'interior' | 'exterior'; time: string; pieces: unknown[] };
+  set: { kind: 'preset'; preset: string; time?: string } | { kind: 'kit'; place: 'interior' | 'exterior'; time: string; pieces: unknown[]; warm?: boolean; ground?: string; backdrop?: string; wall?: string; wallStyle?: string; wallAccent?: string; floor?: string; floorStyle?: string };
   weather: string;
   blocking: { who: string; x: number; depth: number; mood: MoodId; offstage?: boolean; sit?: string; lie?: string; in?: string; screen?: boolean; hold?: string }[];
   beats: RawBeat[];
@@ -96,7 +96,11 @@ const ALL_WORDS = /\b(everyone|everybody|they all|all of them|they)\b/i;
 const VEHICLE_WORDS: [RegExp, string][] = [
   [/\bschool ?bus\b|\bbus\b/i, 'bus'],
   [/\b(police car|cop car|squad car|cruiser|patrol car)\b/i, 'police'],
-  [/\b(car|van|truck|taxi|minivan|sedan|station wagon)\b/i, 'car'],
+  [/\bambulance\b/i, 'ambulance'],
+  [/\b(helicopter|chopper|copter)\b/i, 'helicopter'],
+  [/\b(speed ?boat|boat|yacht|jet ?ski|dinghy)\b/i, 'boat'],
+  [/\b(truck|lorry|prison van|transport van)\b/i, 'truck'],
+  [/\b(car|van|taxi|minivan|sedan|station wagon)\b/i, 'car'],
 ];
 const SEAT_WORDS = /\b(?:on|at|in|onto|around|by)\s+(?:the|a|an|his|her|their|its)?\s*(couch|sofa|bench|chair|armchair|desks?|tables?|floor|ground|logs?|campfire|bed|toilet|rock|stool)\b/i;
 /** The kit piece to add for "sits on the <word>" when a built set has nothing to sit on. */
@@ -104,11 +108,15 @@ const SEAT_PIECES: Record<string, string> = { couch: 'couch', chair: 'chair', ar
 
 /** "hands the remote to Dad", "gives Priya the money". */
 const GIVE_PROP = /\b(?:hands?|gives?|passes?|offers?|tosses)\s+(?:[a-z][\w.]*\s+)?(?:a|an|the|his|her|their|some)\s+([a-z][a-z-]*(?:\s+[a-z][a-z-]*)?)/i;
-const PROP_VERB = /\b(?:picks? up|grabs?|takes? out|pulls? out|holds? up|holds?|is holding|holding|clutches|clutching|carries|carrying|eats?|drinks?|sips?|reads?|waves? around|opens?|raises?|lifts?|brandish(?:es)?|swings?|with)\s+(?:a|an|the|his|her|their|some)?\s*([a-z][a-z-]*(?:\s+[a-z][a-z-]*)?)/i;
+const PROP_VERB = /\b(?:picks? up|grabs?|takes? out|pulls? out|holds? up|holds?|is holding|holding|clutches|clutching|carries|carrying|eats?|drinks?|sips?|reads?|waves? around|opens?|raises?|lifts?|brandish(?:es)?|swings?|draws?|aims?|points?|fires?|cocks?|with)\s+(?:a|an|the|his|her|their|some)?\s*([a-z][a-z-]*(?:\s+[a-z][a-z-]*)?)/i;
 const THROW = /\b(?:throws?|hurls?|chucks?|lobs?|flings?|tosses)\s+(?:a|an|the|his|her|their|some)?\s*([a-z][a-z-]*(?:\s+[a-z][a-z-]*)?)/i;
 
 /** A direction opening with several names: "Stan, Kyle and Butters". They all do what it says next. */
 const TOGETHER = /^(?:the\s+)?[A-Z][\w.'’-]*(?:\s+[A-Z][\w.'’-]*)*(?:(?:,\s*(?:and\s+)?|\s+and\s+)[A-Z][\w.'’-]*(?:\s+[A-Z][\w.'’-]*)*)+/;
+/** Firing a gun. "Fires Benny" is a sacking, and "is shot" is the other end of it. */
+const SHOOTS = /\b(?:shoots?|shooting|opens? fire|guns? down|fires? (?:at|on|a|an|the|his|her|their)\b)/i;
+const PUNCHES = /\b(?:punch(?:es)?|hits?|smacks?|slugs?|kicks?|decks?|knocks? out|beats? up|pistol-?whips?)\b/i;
+const ARRESTS = /\b(?:handcuffs?|cuffs?|arrests?)\b/i;
 const LIES = /\b(?:lies?|lying|lays?|laying|sprawls?|sprawled|sleeps?|sleeping|naps?|napping|asleep|passed out)\b/i;
 const SNEAKS = /\b(?:sneaks?|sneaking|tiptoes?|tiptoeing|creeps?|creeping|prowls?|prowling|slinks?|slinking|skulks?|skulking)\b/i;
 const EATS = /\b(?:eats?|eating|chews?|chewing|munch(?:es|ing)?|bites? into|wolfs? down)\b/i;
@@ -141,6 +149,9 @@ const PET = /\b(?:(?:a|an)\s+pet\s+|(?:walks?|walking|pets?|petting|feeds?|feedi
 
 /** Arm poses, the first match winning. */
 const GESTURE_WORDS: [RegExp, string][] = [
+  [/\baims?\b|\bpoints? (?:a|the|his|her|their) (?:gun|pistol|rifle|shotgun|revolver|weapon)\b|\bat gunpoint\b|\bholds? up the\b/i, 'aim'],
+  [/\b(?:is|are|gets?) (?:hand)?cuffed\b|\bin (?:hand)?cuffs\b|\b(?:is|are|gets?) arrested\b|\bunder arrest\b/i, 'cuffed'],
+  [/\bhands up\b|\bsurrenders?\b|\bhands in the air\b/i, 'armsUp'],
   [/\bpoints?\b/i, 'point'],
   [/\bwaves?\b/i, 'wave'],
   [/\b(?:covers?|covering|plugs?|plugging)\s+(?:\w+\s+)?ears\b|\bhands? over (?:\w+ )?ears\b/i, 'coverEars'],
@@ -194,11 +205,35 @@ const PRESET_WORDS: [RegExp, string][] = [
   [/main street|street|downtown|sidewalk|road|town square|outside/i, 'mainstreet'],
 ];
 
-/** Pick a set for a scene heading. Unknown interiors get a plain paper room. */
-function setFor(heading: string, interior: boolean): RawScene['set'] {
+/** The hand-drawn outdoor sets are all snowed in, so a story set somewhere hot builds its own. */
+const SNOWY_PRESETS = new Set(['busstop', 'mainstreet', 'pond', 'townsign']);
+/** Words in a title or scene heading that put the whole story somewhere hot. */
+const HOT_PLACE = /\b(?:vice city|miami|florida|leonida|the keys|beach|tropical|palms?|marina|caribbean|hawaii|island|desert|swamp|everglades|los angeles|california|las vegas|mexico)\b/i;
+
+type KitPlace = Omit<Extract<RawScene['set'], { kind: 'kit' }>, 'kind' | 'time'>;
+/** Places built from the paper kit without the AI, by the words in the heading. */
+const KIT_PLACES: [RegExp, KitPlace][] = [
+  [/\b(?:marina|docks?|harbou?r|pier|boat ?yard|wharf)\b/i, { place: 'exterior', warm: true, ground: 'dock', backdrop: 'ocean', pieces: [{ type: 'sun-moon', x: 1300, y: 170 }, { type: 'cloud', x: 420, y: 150 }] }],
+  [/\b(?:open (?:sea|water)|at sea|ocean|the sea|bay|lagoon)\b/i, { place: 'exterior', warm: true, ground: 'water', backdrop: 'ocean', pieces: [{ type: 'sun-moon', x: 1300, y: 170 }, { type: 'cloud', x: 420, y: 150 }] }],
+  [/\b(?:beach|shore|coast|island)\b/i, { place: 'exterior', warm: true, ground: 'sand', backdrop: 'ocean', pieces: [{ type: 'sun-moon', x: 1300, y: 170 }, { type: 'palm', x: 170 }, { type: 'palm', x: 1440, scale: 1.15 }] }],
+  [/\bmotel\b/i, { place: 'exterior', warm: true, ground: 'road', backdrop: 'none', pieces: [{ type: 'motel', x: 800 }, { type: 'palm', x: 130 }, { type: 'palm', x: 1490, scale: 1.1 }] }],
+  [/\b(?:swamp|everglades|bayou|marsh|wetlands?)\b/i, { place: 'exterior', warm: true, ground: 'grass', backdrop: 'none', pieces: [{ type: 'palm', x: 190 }, { type: 'bush', x: 520 }, { type: 'bush', x: 1130 }, { type: 'palm', x: 1450, scale: 0.9 }] }],
+  [/\b(?:airport|runway|airfield|tarmac|hangar)\b/i, { place: 'exterior', ground: 'sidewalk', backdrop: 'none', pieces: [{ type: 'plane', x: 1000 }, { type: 'building', x: 170, scale: 0.8 }] }],
+  [/\b(?:prison|jail|cell|lock-?up|penitentiary)\b/i, { place: 'interior', wall: '#a3a39b', wallStyle: 'brick', wallAccent: '#8d8d86', floor: '#77776f', pieces: [{ type: 'cell-bars', x: 430 }, { type: 'bed', x: 1080 }, { type: 'toilet', x: 1430 }] }],
+  [/\b(?:bank|vault)\b/i, { place: 'interior', wall: '#d8c7a0', wallStyle: 'wainscot', wallAccent: '#8a6a44', floor: '#b9b2a4', floorStyle: 'tiles', pieces: [{ type: 'vault-door', x: 1130 }, { type: 'wall-sign', x: 440, y: 330, text: 'BANK' }, { type: 'counter', x: 440 }, { type: 'plant', x: 130 }] }],
+  [/\b(?:night ?club|strip club|club|bar|disco|cabaret|casino)\b/i, { place: 'interior', wall: '#3a2a52', wallStyle: 'plain', floor: '#2b2b33', pieces: [{ type: 'curtain-stage', x: 800 }, { type: 'disco-ball', x: 800 }, { type: 'counter', x: 1340 }, { type: 'plant', x: 130 }] }],
+  [/\b(?:penthouse|high-?rise|skyscraper|suite|mansion)\b/i, { place: 'interior', wall: '#e8e2d5', wallStyle: 'plain', floor: '#8a6a44', floorStyle: 'boards', pieces: [{ type: 'big-window', x: 800 }, { type: 'couch', x: 420 }, { type: 'plant', x: 1390 }, { type: 'floor-lamp', x: 150 }] }],
+  [/\b(?:hospital|clinic|ward|emergency room|infirmary)\b/i, { place: 'interior', wall: '#dfeee8', wallStyle: 'plain', floor: '#c9d3cf', floorStyle: 'tiles', pieces: [{ type: 'door', x: 240 }, { type: 'window', x: 700 }, { type: 'hospital-bed', x: 1150 }] }],
+];
+
+/** Pick a set for a scene heading. Unknown interiors get a plain paper room. `hot` is a story set somewhere warm. */
+function setFor(heading: string, interior: boolean, hot = false): RawScene['set'] {
   const time = /night|evening|midnight/i.test(heading) ? 'night' : /dusk|sunset|dawn/i.test(heading) ? 'dusk' : 'day';
-  for (const [re, preset] of PRESET_WORDS) if (re.test(heading)) return { kind: 'preset', preset, ...(time === 'day' ? {} : { time }) };
+  for (const [re, preset] of PRESET_WORDS) if (re.test(heading) && !(hot && SNOWY_PRESETS.has(preset))) return { kind: 'preset', preset, ...(time === 'day' ? {} : { time }) };
+  const place = KIT_PLACES.find(([re]) => re.test(heading))?.[1];
+  if (place) return { kind: 'kit', time, ...place, pieces: [...place.pieces], ...(hot && place.place === 'exterior' ? { warm: true } : {}) };
   if (interior) return { kind: 'kit', place: 'interior', time, pieces: [{ type: 'door', x: 260 }, { type: 'window', x: 820 }, { type: 'picture', x: 1260 }] };
+  if (hot) return { kind: 'kit', place: 'exterior', time, warm: true, ground: 'road', backdrop: 'city', pieces: [{ type: 'palm', x: 150 }, { type: 'shop', x: 560 }, { type: 'building', x: 1130 }, { type: 'palm', x: 1480 }] };
   return { kind: 'kit', place: 'exterior', time, pieces: [{ type: 'pine', x: 180 }, { type: 'house', x: 1180 }, { type: 'pine', x: 1480 }] };
 }
 
@@ -334,16 +369,16 @@ function vehicleBeat(text: string, subjects: string[], group: string | null, sce
     for (const s of subjects) scene.riders.set(s, v.id);
     return { moves: [{ who: v.id, kind: 'crash', x: 800, ...(/\b(?:wall|house|building|window|door|store|shop)\b/i.test(text) ? { on: 'wall' } : {}) }], ...(subjects[0] ? { who: subjects[0] } : {}) };
   }
-  if (type && /\b(drives? (up|in|over|by)|pulls? (up|in)|arrives?|comes?|shows? up|rolls? up)\b/i.test(text)) {
+  if (type && /\b(drives? (up|in|over|by)|pulls? (up|in)|arrives?|comes?|shows? up|rolls? up|(?:flies|sails?|speeds?|roars?|swoops?|races?) (?:up|in|over|by)|lands?|docks?)\b/i.test(text)) {
     let v = find();
     if (!v || !/\bagain\b/i.test(text)) {
       v = { id: `${type}-${scene.vehicles.length + 1}`, type, x: 800, offstage: true, ...(type === 'bus' ? { lane: 'front' as const } : {}) };
       scene.vehicles.push(v);
     }
     for (const s of subjects) scene.riders.set(s, v.id);
-    return { moves: [{ who: v.id, kind: 'enter', x: 800 }], ...(subjects[0] ? { who: subjects[0] } : {}) };
+    return { moves: [{ who: v.id, kind: 'enter', x: 800 }], ...(subjects[0] ? { who: subjects[0] } : {}), ...(type === 'helicopter' ? { sfx: 'helicopter' } : type === 'ambulance' ? { sfx: 'siren' } : {}) };
   }
-  const leaving = /\b(drives? (off|away)|pulls? away|speeds? (off|away)|zooms? off|takes? off|leaves)\b/i.test(text);
+  const leaving = /\b(drives? (off|away)|pulls? away|(?:speeds?|flies|sails?|roars?|races?) (off|away)|zooms? off|takes? off|lifts? off|leaves)\b/i.test(text);
   if (leaving && (type || subjects.some(riding) || (!subjects.length && scene.vehicles.length))) {
     const v = (subjects[0] && scene.riders.get(subjects[0])) || find()?.id || vehicleOf(subjects[0] ?? '');
     return v ? { moves: [{ who: v, kind: 'exit' }] } : null;
@@ -457,9 +492,15 @@ function actionBeat(direction: string, known: string[], scene: RawScene, looks: 
     delete beat.caption;
   }
   // Only people faint: a plunger that falls down is just falling.
-  if ((who || group) && !drift && /\b(faints?|passes out|collapses?|falls? (over|down)|dies)\b/i.test(text)) beat.action = 'faint';
+  if ((who || group) && !drift && /\b(faints?|passes out|collapses?|falls? (over|down)|dies|(?:is|gets) (?:shot|hit|knocked out)|goes down)\b/i.test(text)) beat.action = 'faint';
   else if (/\b(vomits?|vomiting|pukes?|puking|barfs?|barfing|throws? up|throwing up)\b/i.test(text)) beat.action = 'vomit';
-  else if (thrown) {
+  else if (SHOOTS.test(text)) {
+    beat.action = 'shoot';
+    if (object) beat.lookAt = object;
+  } else if (object && PUNCHES.test(text)) {
+    beat.action = 'punch';
+    beat.lookAt = object;
+  } else if (thrown) {
     beat.action = 'throw';
     if (object) beat.lookAt = object;
   } else if (/\b(dances?|breakdances?|boogies|twerks?)\b|(?<!for )\bdancing\b/i.test(text)) beat.action = 'dance';
@@ -486,9 +527,23 @@ function actionBeat(direction: string, known: string[], scene: RawScene, looks: 
   } else if (/\bdoorbell\b/i.test(text)) beat.sfx = 'doorbell';
   else if (/\b(crowd cheers|cheers|applauds|applause)\b/i.test(text)) beat.sfx = 'cheer';
   else if (reaction === 'gasp') beat.sfx = 'gasp';
+  else if (/\b(?:gunshots?|gunfire|shots? rings? out)\b/i.test(text)) beat.sfx = 'gunshot';
+  else if (/\bsirens?\b/i.test(text)) beat.sfx = 'siren';
+  else if (/\b(?:screech(?:es|ing)?|skids?|squeal(?:s|ing)?)\b/i.test(text)) beat.sfx = 'screech';
+  else if (/\balarms?\b/i.test(text)) beat.sfx = 'alarm';
   else if (/\bpops?\b/i.test(text)) beat.sfx = 'pop';
   if (/\bflash(es)?\b/i.test(text) && !beat.effect) beat.effect = 'flash';
   beat.gesture = drinks ? 'drink' : eats ? 'eat' : GESTURE_WORDS.find(([re]) => re.test(text))?.[1];
+  if (beat.gesture === 'aim') {
+    if (object) beat.lookAt = object;
+    // Nobody aims an empty hand, or their coffee.
+    if (!prop && /\b(?:guns?|weapons?|gunpoint|holds? up)\b/i.test(text)) beat.hold = 'pistol';
+  } else if (object && !beat.action && beat.gesture !== 'cuffed' && ARRESTS.test(text)) {
+    // The officer's side of an arrest: out come the cuffs.
+    beat.hold = 'handcuffs';
+    beat.gesture = 'grab';
+    beat.lookAt = object;
+  }
   if (object && /\b(?:looks?|glances?|stares?|glares?|peeks?)\s+(?:\w+\s+)?at\b|\bside-?eyes\b/i.test(text)) beat.lookAt = object;
   if (AWAY.test(text)) beat.face = 'away';
   else if (TO_CAMERA.test(text)) beat.face = 'front';
@@ -511,7 +566,9 @@ function actionBeat(direction: string, known: string[], scene: RawScene, looks: 
     // Moving a vehicle is the point of the sentence, so only what goes along with it is kept: "jumps in the car" isn't a jump.
     const { moves, caption: words, crowd: reacts, shot: framing, gesture, lookAt, mood, weather } = beat;
     const acting = who && (gesture || lookAt || mood || beat.hold);
-    return { ...(moves ? { moves } : {}), ...(words ? { caption: words } : {}), ...(reacts ? { crowd: reacts, sfx: beat.sfx } : {}), ...(framing ? { shot: framing } : {}), ...(weather ? { weather } : {}), ...(vehicle.who ? { who: vehicle.who } : {}), ...(acting ? { who, gesture, lookAt, mood, hold: beat.hold } : {}) };
+    // Its own noise comes with it: a helicopter's blades, sirens, tyres.
+    const noise = vehicle.sfx ?? (beat.sfx === 'siren' || beat.sfx === 'screech' ? beat.sfx : undefined);
+    return { ...(moves ? { moves } : {}), ...(noise ? { sfx: noise } : {}), ...(words ? { caption: words } : {}), ...(reacts ? { crowd: reacts, sfx: beat.sfx } : {}), ...(framing ? { shot: framing } : {}), ...(weather ? { weather } : {}), ...(vehicle.who ? { who: vehicle.who } : {}), ...(acting ? { who, gesture, lookAt, mood, hold: beat.hold } : {}) };
   }
   if (!beat.moves?.length) delete beat.moves;
   if (!beat.moves && !beat.action && !beat.sfx && !beat.gesture && !beat.effect && !beat.hold && !beat.give && !beat.hug && !beat.mood && !beat.caption && !beat.shot && !beat.lookAt && !beat.face && !beat.crowd && !beat.burst && !beat.drift && !beat.becomes && !beat.weather) return null;
@@ -528,11 +585,12 @@ export function parseScript(script: string): Episode {
   const looks: LookNotes = new Map();
   /** A fade or dissolve written at the end of a scene, waiting for the scene it leads into. */
   let nextTransition: Transition | undefined;
+  const hot = lines.some((l) => /^\s*(?:TITLE\b|INT\b|EXT\b)/i.test(l) && HOT_PLACE.test(l));
   const newScene = (heading: string, interior: boolean): RawScene => {
     const s: RawScene = {
       title: heading ? titleCase(heading.replace(/\s*[-–—]\s*(DAY|NIGHT|MORNING|EVENING|LATER|CONTINUOUS|DUSK|DAWN).*$/i, '').trim()) || `Scene ${scenes.length + 1}` : `Scene ${scenes.length + 1}`,
       description: heading,
-      set: setFor(heading, interior),
+      set: setFor(heading, interior, hot),
       weather: /\bsnow/i.test(heading) ? 'snow' : 'none',
       blocking: [],
       beats: [],

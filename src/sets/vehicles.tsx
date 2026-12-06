@@ -5,7 +5,7 @@ import { shade } from '../lib/color';
 import { DISPLAY } from '../scenes/backgrounds';
 
 /*
- * Cars and buses that drive on and off with people inside. Drawn side-on facing right with the
+ * Cars, buses, boats and a helicopter that drive on and off with people inside. Drawn side-on facing right with the
  * ground at y = 0, in three layers: the glass, the passengers (clipped to the cabin), then the
  * body with its windows cut out, so heads show through the windows.
  */
@@ -28,7 +28,15 @@ export interface VehicleDef {
   door: number;
   /** The cabin, inside which passengers show. */
   cabin: string;
+  /** Glass colour behind the passengers, or "none" for an open deck. */
   glass: string;
+  /** Emergency lights that flash while it drives. */
+  flash?: boolean;
+  /** Sits in the water: it bobs, and throws up spray on the move. */
+  floats?: boolean;
+  /** Flies this high while it travels, and lands where it stops. */
+  fly?: number;
+  /** `lights` blinks: emergency lights, a boat's spray, a helicopter's rotor. */
   body(color: string, opts: { flip: boolean; lights: boolean }): ReactNode;
 }
 
@@ -161,6 +169,92 @@ function busBody(color: string, flip: boolean): ReactNode {
   );
 }
 
+const VAN_CABIN = 'M 150 -206 L 150 -384 L 306 -384 L 404 -206 Z';
+const VAN_WINDOW = 'M 180 -222 L 180 -362 L 296 -362 L 372 -222 Z';
+
+/** A boxy van: an ambulance with a light bar, or a plain transport truck. */
+function vanBody(color: string, flip: boolean, ambulance: boolean, lights: boolean): ReactNode {
+  const line = shade(color, -0.3);
+  return (
+    <g>
+      <path d={`M -430 -62 L -430 -400 Q -430 -424 -406 -424 L 300 -424 Q 322 -424 334 -404 L 426 -238 Q 438 -216 438 -188 L 438 -78 Q 438 -56 416 -56 L -410 -56 Q -430 -56 -430 -62 Z ${VAN_WINDOW}`} fillRule="evenodd" {...f(color)} />
+      <path d="M 196 -362 L 222 -362 L 204 -300 L 188 -300 Z" fill="#fff" opacity={0.55} />
+      <path d="M 140 -420 L 140 -60 M -420 -150 L 436 -150" stroke={line} strokeWidth={4} />
+      {ambulance ? (
+        <g>
+          <rect x={-428} y={-216} width={864} height={30} fill="#d33b2c" />
+          <path d="M -170 -390 h 60 v 50 h 50 v 60 h -50 v 50 h -60 v -50 h -50 v -60 h 50 Z" {...f('#d33b2c')} strokeWidth={2} />
+          {label(
+            -140,
+            flip,
+            <text x={-140} y={-92} textAnchor="middle" fontFamily={DISPLAY} fontSize={46} fill="#d33b2c">
+              AMBULANCE
+            </text>,
+          )}
+          <rect x={150} y={-456} width={130} height={34} rx={8} {...f('#3d3d44')} strokeWidth={2} />
+          <rect x={158} y={-450} width={54} height={22} rx={5} fill={lights ? '#ff4b3a' : '#a3241a'} />
+          <rect x={218} y={-450} width={54} height={22} rx={5} fill={lights ? '#ffffff' : '#9aa3ad'} />
+        </g>
+      ) : (
+        <g>
+          <path d="M -330 -410 L -330 -160 M -230 -410 L -230 -160 M -130 -410 L -130 -160 M -30 -410 L -30 -160 M 60 -410 L 60 -160" stroke={line} strokeWidth={3} />
+          <rect x={-396} y={-140} width={500} height={14} fill={line} />
+        </g>
+      )}
+      <path d={WHEEL_ARCH(-250, 82) + WHEEL_ARCH(280, 82)} fill="#1f1f22" />
+      <rect x={196} y={-196} width={38} height={10} rx={4} fill={line} />
+      <rect x={408} y={-186} width={30} height={32} rx={6} {...f('#fff6a8')} strokeWidth={2} />
+      <rect x={-430} y={-190} width={18} height={34} rx={4} {...f('#d33b2c')} strokeWidth={2} />
+      <rect x={-444} y={-92} width={70} height={24} rx={8} {...f('#9aa3ad')} strokeWidth={2} />
+      <rect x={378} y={-92} width={70} height={24} rx={8} {...f('#9aa3ad')} strokeWidth={2} />
+    </g>
+  );
+}
+
+/** The open deck people stand in: the hull hides them from the waist down. */
+const BOAT_DECK = 'M -330 -420 L 210 -420 L 210 -132 L -330 -132 Z';
+
+function boatBody(color: string, spray: boolean): ReactNode {
+  return (
+    <g>
+      <rect x={-422} y={-170} width={50} height={96} rx={8} {...f('#3d3d44')} />
+      <rect x={-414} y={-78} width={16} height={56} {...f('#55555a')} strokeWidth={2} />
+      <path d="M -372 -134 L 300 -134 Q 380 -138 412 -178 L 380 -74 Q 366 -24 310 -24 L -330 -24 Q -366 -24 -368 -60 Z" {...f(color)} />
+      <path d="M -370 -100 L 394 -100 L 386 -76 L -369 -76 Z" fill={accentOf(color)} />
+      <path d="M 60 -134 L 96 -212 L 126 -212 L 170 -134 Z" fill="#bfe6ff" opacity={0.7} stroke="#1d1d1d" strokeWidth={3} strokeLinejoin="round" />
+      <path d="M -330 -134 L -330 -158 L -180 -158 L -180 -134" fill="none" stroke="#1d1d1d" strokeWidth={5} strokeLinejoin="round" />
+      <path className="nat" d="M -400 -18 q 25 -22 50 0 q 25 -22 50 0 q 25 -22 50 0 q 25 -22 50 0 q 25 -22 50 0 q 25 -22 50 0 q 25 -22 50 0 q 25 -22 50 0 q 25 -22 50 0 q 25 -22 50 0 q 25 -22 50 0 q 25 -22 50 0 q 25 -22 50 0 q 25 -22 50 0 q 25 -22 50 0 q 25 -22 50 0 L 400 6 L -400 6 Z" fill="#ffffff" opacity={0.9} />
+      {spray && <path className="nat" d="M 372 -40 q 40 -70 96 -58 q -34 18 -40 58 Z M -420 -30 q -60 -50 -110 -30 q 44 6 62 36 Z" fill="#ffffff" />}
+    </g>
+  );
+}
+
+/** The stripe along the hull: blue on a white boat, a darker shade of any other. */
+const accentOf = (color: string) => (color.toLowerCase() === '#f4f4f4' ? '#2e6fd8' : shade(color, -0.3));
+
+const HELI_CABIN = 'M 30 -300 Q 250 -312 290 -176 L 290 -100 L 30 -100 Z';
+const HELI_WINDOW = 'M 66 -266 Q 214 -272 250 -170 L 250 -142 L 66 -142 Z';
+
+function helicopterBody(color: string, blade: boolean): ReactNode {
+  const dark = shade(color, -0.3);
+  return (
+    <g>
+      <path d="M -60 -230 L -400 -262 L -400 -232 L -60 -150 Z" {...f(color)} />
+      <path d="M -372 -258 L -412 -340 L -372 -340 L -330 -254 Z" {...f(dark)} />
+      <circle cx={-400} cy={-250} r={blade ? 46 : 40} fill="#c9d3dc" opacity={0.55} />
+      <circle cx={-400} cy={-250} r={9} {...f('#3d3d44')} strokeWidth={2} />
+      <path d={`M -100 -190 Q -100 -306 40 -306 L 150 -306 Q 290 -300 304 -170 Q 306 -84 220 -80 L -20 -80 Q -100 -90 -100 -190 Z ${HELI_WINDOW}`} fillRule="evenodd" {...f(color)} />
+      <path d="M 84 -260 L 110 -260 L 92 -206 L 76 -206 Z" fill="#fff" opacity={0.55} />
+      <path d="M 40 -300 L 40 -84 M -96 -176 L 40 -176" stroke={dark} strokeWidth={4} />
+      <rect x={-70} y={-160} width={90} height={12} fill={dark} />
+      <path d="M 0 -80 L -16 -14 M 180 -80 L 196 -14" stroke="#1d1d1d" strokeWidth={8} strokeLinecap="round" />
+      <path d="M -90 -10 L 260 -10 Q 290 -10 296 -34" fill="none" stroke="#1d1d1d" strokeWidth={10} strokeLinecap="round" />
+      <rect x={76} y={-342} width={28} height={40} rx={4} {...f('#3d3d44')} strokeWidth={2} />
+      {blade ? <rect x={-360} y={-354} width={900} height={12} rx={6} {...f('#3d3d44')} strokeWidth={2} /> : <ellipse cx={90} cy={-348} rx={330} ry={9} fill="#3d3d44" opacity={0.6} />}
+    </g>
+  );
+}
+
 export const VEHICLES: VehicleDef[] = [
   {
     id: 'car',
@@ -206,6 +300,69 @@ export const VEHICLES: VehicleDef[] = [
     cabin: BUS_CABIN,
     glass: '#bfe6ff',
     body: (color, { flip }) => busBody(color, flip),
+  },
+  {
+    id: 'ambulance',
+    name: 'Ambulance',
+    desc: 'white ambulance with a red cross and a light bar that flashes while it drives; only the driver shows.',
+    defaultColor: '#f4f4f4',
+    w: 880,
+    wheels: [-250, 280],
+    wheelR: 56,
+    slots: [264, -80, -200, 40],
+    headY: -284,
+    door: 220,
+    cabin: VAN_CABIN,
+    glass: '#bfe6ff',
+    flash: true,
+    body: (color, { flip, lights }) => vanBody(color, flip, true, lights),
+  },
+  {
+    id: 'truck',
+    name: 'Truck',
+    desc: 'box truck or prison transport van; only the driver shows, everyone else rides hidden in the back.',
+    defaultColor: '#7a8794',
+    w: 880,
+    wheels: [-250, 280],
+    wheelR: 56,
+    slots: [264, -80, -200, 40],
+    headY: -284,
+    door: 220,
+    cabin: VAN_CABIN,
+    glass: '#bfe6ff',
+    body: (color, { flip }) => vanBody(color, flip, false, false),
+  },
+  {
+    id: 'boat',
+    name: 'Speedboat',
+    desc: 'open speedboat that bobs on the water; up to 4 stand in it. Use it on "water" or "dock" ground.',
+    defaultColor: '#f4f4f4',
+    w: 840,
+    wheels: [],
+    wheelR: 52,
+    slots: [20, -110, -230, 140],
+    headY: -262,
+    door: -60,
+    cabin: BOAT_DECK,
+    glass: 'none',
+    floats: true,
+    body: (color, { lights }) => boatBody(color, lights),
+  },
+  {
+    id: 'helicopter',
+    name: 'Helicopter',
+    desc: 'helicopter: it flies in high and lands where it stops, and takes off again to leave; the pilot and one passenger show.',
+    defaultColor: '#3d4a5c',
+    w: 900,
+    wheels: [],
+    wheelR: 52,
+    slots: [190, 116],
+    headY: -200,
+    door: 60,
+    cabin: HELI_CABIN,
+    glass: '#bfe6ff',
+    fly: 380,
+    body: (color, { lights }) => helicopterBody(color, lights),
   },
 ];
 

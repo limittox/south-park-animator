@@ -85,7 +85,7 @@ const SeatCover = memo(function SeatCover({ set, seat }: { set: SetSpec; seat: s
   return <>{renderSeatCover(set, seat)}</>;
 });
 
-/** A car or bus: glass, then the passengers clipped to the cabin, then the body with its windows cut out. */
+/** A vehicle: glass, then the passengers clipped to the cabin, then the body with its windows cut out. */
 function VehicleShape({ v, passengers }: { v: VehicleFrame; passengers: ReactNode }) {
   const def = getVehicleDef(v.type);
   const t = `translate(${v.x.toFixed(1)} ${(v.y + v.bounce).toFixed(1)}) scale(${v.flip ? -1 : 1} 1)`;

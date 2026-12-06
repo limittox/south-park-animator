@@ -1,9 +1,9 @@
 import type { CharacterState, MouthShape, View } from '../types';
-import type { ActionId, Beat, BurstId, CastMember, CrowdReaction, Episode, GestureId, MoodId, Move, Scene, SetSpec, Shot, Vehicle, VehicleType, Weather } from './types';
+import type { ActionId, Beat, BurstId, CastMember, CrowdReaction, Episode, GestureId, MoodId, Move, Scene, SetSpec, SfxId, Shot, Vehicle, VehicleType, Weather } from './types';
 import { getGeo, GROUND_Y, seatedGeo, sideGeo } from '../character/geometry';
-import { danceArms, handOverArms, hugArms, lerpArms, poseArms, restArms, runArms, sneakArms, throwArms, walkArms, type ArmsPose } from '../character/pose';
+import { aimArms, danceArms, handOverArms, hugArms, lerpArms, poseArms, restArms, runArms, sneakArms, throwArms, walkArms, type ArmsPose } from '../character/pose';
 import { MOODS } from '../character/parts/face';
-import { HELD } from '../character/parts/held';
+import { GUN_MUZZLE, HELD } from '../character/parts/held';
 import { getScene, SCENE_H, SCENE_W } from '../scenes/backgrounds';
 import { kitGroundY } from '../sets/kit';
 import { getVehicleDef } from '../sets/vehicles';
@@ -50,6 +50,13 @@ const VOMIT_TIME = 1.5;
 /** A throw: the arm goes back, lets go at WIND_UP, and follows through until THROW_TIME. */
 const WIND_UP = 3 / POSE_FPS;
 const THROW_TIME = 7 / POSE_FPS;
+/** A shot: the gun comes up, goes off at SHOOT_AT and stays up until SHOOT_TIME. */
+const SHOOT_AT = 0.3;
+const SHOOT_TIME = 0.95;
+const RECOIL = 0.2;
+/** A punch lands PUNCH_AT in. */
+const PUNCH_AT = 0.12;
+const PUNCH_TIME = 0.5;
 const CRASH_SPEED = 1700;
 /** How far up the back wall starts, above the line the cast stand on. */
 const WALL_FOOT = 230;
@@ -58,7 +65,7 @@ const MORPH_TIME = 8 / POSE_FPS;
 /** A prop blowing across the whole stage, and one falling. */
 const DRIFT_TIME = 3;
 const FALL_TIME = 1.2;
-const BURST_TIME: Record<BurstId, number> = { smoke: 3, fire: 4, explosion: 1.5, poof: 0.75, debris: 1.25 };
+const BURST_TIME: Record<BurstId, number> = { smoke: 3, fire: 4, explosion: 1.5, poof: 0.75, debris: 1.25, muzzle: 0.14 };
 const REACTION_TIME = 2;
 /** Weather builds up or dies away over this long, rather than switching on. */
 const WEATHER_RAMP = 2.5;
@@ -212,6 +219,8 @@ interface ActorTrack {
   talks: { t0: number; t1: number; beatId: string; lookAt?: string; mouth: MouthPose[] }[];
   hugs: { t0: number; t1: number; toward: string }[];
   throws: { t0: number; t1: number; toward?: string; dir: number }[];
+  /** Squared up to someone with the prop hand out: holding a gun on them, firing it at `shots`, or a punch. */
+  aims: { t0: number; t1: number; toward?: string; dir: number; shots: number[]; punch?: boolean }[];
   /** On the TV or the video call from `t` on, or off it again. */
   screens: { t: number; on: boolean }[];
   /** The creature they've turned into. */
@@ -248,6 +257,8 @@ export interface CompiledScene {
   flights: Flight[];
   bursts: Burst[];
   impacts: Impact[];
+  /** Sounds that go off part-way through a beat: a gunshot, a punch landing. */
+  sounds: { t: number; sfx: SfxId; beatId: string }[];
   extras: Extra[];
   reactions: { t0: number; t1: number; kind: CrowdReaction }[];
   /** Changes of weather during the scene. */
@@ -304,6 +315,7 @@ function beatLength(beat: Beat, clips: ClipMap, moveTime: number): number {
   if (beat.action === 'dance') d = Math.max(d, DANCE_TIME);
   if (beat.action === 'vomit') d = Math.max(d, VOMIT_TIME);
   if (beat.action === 'throw') d = Math.max(d, 1.3);
+  if (beat.action === 'shoot') d = Math.max(d, SHOOT_TIME + 0.15);
   if (beat.becomes) d = Math.max(d, MORPH_TIME + 0.3);
   if (beat.crowd || beat.burst) d = Math.max(d, 1.2);
   if (beat.face) d = Math.max(d, 0.75);
@@ -425,6 +437,7 @@ export function compileScene(scene: Scene, index: number, start: number, cast: M
         talks: [],
         hugs: [],
         throws: [],
+        aims: [],
         screens: b?.screen ? [{ t: -1, on: true }] : [],
         forms: [],
         morphs: [],
@@ -738,6 +751,28 @@ export function compileScene(scene: Scene, index: number, start: number, cast: M
     flights.push({ t0: release, t1: release + clamp(span / 1000, 0.45, 0.9), x0: p.x + dir * 90, y0, x1, y1: y0 - 60, arc: 80 + span * 0.14, dir, item: prop.item, color: prop.color, look: withHeld(look, prop.item, prop.color), spin: dir * 540, sway: 0, ...(aim ? { at } : {}), ...(tr.right ? { right: true } : {}), beatId });
   };
 
+  const sounds: CompiledScene['sounds'] = [];
+  /** Square up to `at`, or to the far side of the stage, with the prop hand out. */
+  const squareUp = (tr: ActorTrack, t0: number, at: string | undefined, len: number, punch = false) => {
+    const p = pos.get(tr.castId);
+    const target = at && at !== tr.castId ? pos.get(at) : undefined;
+    const dir = target && p ? Math.sign(target.x - p.x) || 1 : (p?.x ?? 0) < SCENE_W / 2 ? 1 : -1;
+    const aim: ActorTrack['aims'][number] = { t0, t1: t0 + len, ...(target ? { toward: at } : {}), dir, shots: [], ...(punch ? { punch } : {}) };
+    tr.aims.push(aim);
+    return aim;
+  };
+  /** Bring the gun up and fire it at `at`. Anyone without a gun pulls a pistol. */
+  const shoot = (tr: ActorTrack, t: number, beat: Beat) => {
+    const p = pos.get(tr.castId);
+    const look = cast.get(tr.castId)?.look;
+    if (!p || !look) return;
+    const t0 = Math.max(t, p.busyUntil);
+    squareUp(tr, t0, beat.lookAt, SHOOT_TIME).shots.push(t0 + SHOOT_AT);
+    if (!(holdAt(tr, look, t0).item in GUN_MUZZLE)) tr.holds.push({ t: t0, item: 'pistol', color: propColor(look, 'pistol') });
+    addBurst('muzzle', t0 + SHOOT_AT, p.x, p.y, { at: tr.castId });
+    if (beat.sfx !== 'gunshot') sounds.push({ t: t0 + SHOOT_AT, sfx: 'gunshot', beatId: beat.id });
+  };
+
   const reactions: CompiledScene['reactions'] = [];
   const skies: CompiledScene['skies'] = [];
   const beats: CompiledBeat[] = [];
@@ -761,6 +796,13 @@ export function compileScene(scene: Scene, index: number, start: number, cast: M
       hugFrom = act(hugger, huggerAt, { who: hugger.castId, kind: 'approach', on: hugged.castId }, t, HUG_GAP);
       moveTime = Math.max(moveTime, hugFrom - t + HUG_TIME);
     }
+    // So does a punch.
+    const victim = beat.action === 'punch' && beat.lookAt && beat.lookAt !== beat.who ? tracks.get(beat.lookAt) : undefined;
+    let punchFrom = t;
+    if (hugger && victim && huggerAt) {
+      punchFrom = act(hugger, huggerAt, { who: hugger.castId, kind: 'approach', on: victim.castId, run: true }, t);
+      moveTime = Math.max(moveTime, punchFrom - t + PUNCH_TIME);
+    }
     const len = beatLength(beat, clips, moveTime);
     const end = t + len;
     const gap = beat.pauseAfter ?? (beat.text ? 0.24 : 0.12);
@@ -778,11 +820,18 @@ export function compileScene(scene: Scene, index: number, start: number, cast: M
       // Everyone doing it together.
       for (const tr of [who, ...(beat.also ?? []).flatMap((id) => tracks.get(id) ?? [])]) {
         const c = cast.get(tr.castId)?.look ?? look;
-        if (beat.gesture && beat.gesture !== 'none') tr.gestures.push({ t0: t, t1: Math.max(end, t + 0.9), gesture: beat.gesture });
+        if (beat.gesture === 'aim') squareUp(tr, t, beat.lookAt, Math.max(len, 0.9));
+        else if (beat.gesture && beat.gesture !== 'none') tr.gestures.push({ t0: t, t1: Math.max(end, t + 0.9), gesture: beat.gesture });
         if (beat.hold) tr.holds.push({ t, item: beat.hold, color: propColor(c, beat.hold) });
         // Once they've got there, if they're walking somewhere first.
         if (beat.face) tr.faces.push({ t: Math.max(t, pos.get(tr.castId)?.busyUntil ?? t), face: beat.face });
         if (beat.action === 'throw') fling(tr, t, beat.lookAt, beat.id);
+        else if (beat.action === 'shoot') shoot(tr, t, beat);
+        else if (beat.action === 'punch') {
+          const from = tr === who ? punchFrom : t;
+          squareUp(tr, from, beat.lookAt, PUNCH_TIME, true);
+          if (!beat.sfx) sounds.push({ t: from + PUNCH_AT, sfx: 'slap', beatId: beat.id });
+        }
         else if (beat.action) tr.actions.push({ t, t1: end, action: beat.action });
       }
       if (hugged) {
@@ -854,7 +903,7 @@ export function compileScene(scene: Scene, index: number, start: number, cast: M
     }
   }
 
-  return { scene, index, start, duration, groundY, beats, tracks: [...tracks.values()], vehicles: [...vehicles.values()], shots, flights, bursts, impacts, extras: crowdOf(scene), reactions, skies, screen: screenOf(scene.set) };
+  return { scene, index, start, duration, groundY, beats, tracks: [...tracks.values()], vehicles: [...vehicles.values()], shots, flights, bursts, impacts, sounds, extras: crowdOf(scene), reactions, skies, screen: screenOf(scene.set) };
 }
 
 export function compileEpisode(episode: Episode, clips: ClipMap): CompiledEpisode {
@@ -1122,6 +1171,8 @@ function talkAt(tr: ActorTrack, t: number): MouthPose & { talk: ActorTrack['talk
   return { level: 0, shape: 'ah', talk: null };
 }
 
+const aimAt = (tr: ActorTrack, t: number) => tr.aims.find((a) => t >= a.t0 && t < a.t1 + (a.punch ? 0 : GESTURE_BLEND));
+
 function gestureAt(tr: ActorTrack, t: number): { gesture: GestureId; t0: number; t1: number } | null {
   let g: ActorTrack['gestures'][number] | null = null;
   for (const x of tr.gestures) if (t >= x.t0 && t < x.t1 + GESTURE_BLEND) g = x;
@@ -1253,6 +1304,9 @@ function sampleVehicles(sc: CompiledScene, t: number): VehicleFrame[] {
     const p = vehicleAt(vt, t);
     if (!p.visible) continue;
     const flip = facingOf(vt, t) < 0;
+    // Up for the second before a flight and down in the second after it.
+    // shortcut: passengers get out as soon as it arrives, while it is still coming down; make getOut wait for the landing if that shows.
+    const aloft = def.fly ? ease(clamp(Math.max(0, ...vt.moves.map((m) => (t < m.t0 ? 1 - (m.t0 - t) : t > m.t1 ? 1 - (t - m.t1) : 1))), 0, 1)) : 0;
     out.push({
       id: vt.vehicle.id,
       type: def.id,
@@ -1260,10 +1314,10 @@ function sampleVehicles(sc: CompiledScene, t: number): VehicleFrame[] {
       x: p.x,
       y: vt.y,
       flip,
-      // A paper car judders along rather than gliding.
-      bounce: p.moving ? -Math.round(Math.abs(Math.sin(p.moveT * 13))) * 3 : 0,
+      // A paper car judders along rather than gliding; a boat bobs; a helicopter flies between stops.
+      bounce: def.fly ? -aloft * (def.fly + Math.sin(t * 2.2) * 8) : def.floats ? Math.sin(t * 2.4) * 5 : p.moving ? -Math.round(Math.abs(Math.sin(p.moveT * 13))) * 3 : 0,
       spin: (((flip ? -p.x : p.x) / def.wheelR) * 180) / Math.PI,
-      lights: def.id === 'police' && p.moving && Math.floor(p.moveT * 4) % 2 === 0,
+      lights: def.fly ? aloft > 0 && Math.floor(t * 12) % 2 === 0 : !!(def.flash || def.floats) && p.moving && Math.floor(p.moveT * 4) % 2 === 0,
     });
   }
   return out;
@@ -1323,6 +1377,12 @@ function sampleBursts(sc: CompiledScene, t: number, actors: ActorFrame[], vehicl
     .map((b, i) => {
       const on = actors.find((a) => a.castId === b.at) ?? vehicles.find((v) => v.id === b.at);
       const age = t - b.t0;
+      // A muzzle flash sits on the end of the gun, wherever the hand has taken it.
+      if (b.kind === 'muzzle' && on && 'castId' in on && on.arms) {
+        const [hx, hy] = on.arms[1].hand;
+        const x = on.x + (on.flip ? -1 : 1) * on.scale * (hx - 200 + (GUN_MUZZLE[on.c.held] ?? GUN_MUZZLE.pistol) + 14);
+        return { key: `muzzle-${i}-${b.t0}`, kind: b.kind, x, y: on.y + (hy - 22 - GROUND_Y - on.lift) * on.scale, size: on.scale, age, life: age / (b.t1 - b.t0), step: 0, seed: b.seed, ...(on.right ? { right: true } : {}) };
+      }
       return { key: `${b.kind}-${i}-${b.t0}`, kind: b.kind, x: on?.x ?? b.x, y: on ? on.y - ('castId' in on ? 0 : 120) : b.y, size: b.size, age, life: Number.isFinite(b.t1) ? age / (b.t1 - b.t0) : 0, step: Math.floor(age * 6 + 1e-6), seed: b.seed, ...(on && 'castId' in on && on.right ? { right: true } : {}) };
     });
 }
@@ -1392,6 +1452,9 @@ function stanceAt(tr: ActorTrack, t: number, here: number, where: Map<string, nu
   // People hug side on.
   const hug = tr.hugs.find((h) => t >= h.t0 && t < h.t1 + GESTURE_BLEND);
   if (hug && toward(hug.toward)) return { view: 'side', dir: toward(hug.toward) };
+  // And aim, shoot and punch side on.
+  const aim = aimAt(tr, t);
+  if (aim) return { view: 'side', dir: toward(aim.toward) || aim.dir };
   const place = placeOn(tr.moves, tr.startX, tr.startY, tr.startVisible, t);
   let s: Stance = { view: 'front', dir: 0 };
   if (place.moving) s = place.up ? { view: place.up < 0 ? 'back' : 'front', dir: 0 } : { view: 'side', dir: place.dir };
@@ -1515,6 +1578,7 @@ function sampleActors(sc: CompiledScene, ep: CompiledEpisode, t: number, vehicle
     const handoff = tr.handoffs.find((h) => t >= h.t0 && t < h.t1 + GESTURE_BLEND);
     const hug = tr.hugs.find((h) => t >= h.t0 && t < h.t1 + GESTURE_BLEND);
     const thrown = tr.throws.find((h) => t >= h.t0 && t < h.t1);
+    const aim = aimAt(tr, t);
     let lookDir = 0;
     // Passengers with nobody to look at sit side on, like the car.
     let road = false;
@@ -1523,6 +1587,7 @@ function sampleActors(sc: CompiledScene, ep: CompiledEpisode, t: number, vehicle
       let targetX: number | null = null;
       if (handoff) targetX = where.get(handoff.toward) ?? null;
       else if (hug) targetX = where.get(hug.toward) ?? null;
+      else if (aim) targetX = (aim.toward ? where.get(aim.toward) : undefined) ?? here + aim.dir * 100;
       else if (thrown) targetX = (thrown.toward ? where.get(thrown.toward) : undefined) ?? here + thrown.dir * 100;
       else if (talk) {
         if (talk.lookAt) targetX = where.get(talk.lookAt) ?? null;
@@ -1566,6 +1631,8 @@ function sampleActors(sc: CompiledScene, ep: CompiledEpisode, t: number, vehicle
     if (handoff) arms = blendIn(ag, handOverArms(ag, charLead), t, handoff.t0, handoff.t1);
     else if (hug) arms = blendIn(ag, hugArms(ag, charLead), t, hug.t0, hug.t1);
     else if (thrown) arms = throwArms(ag, charLead, t - thrown.t0, WIND_UP);
+    else if (aim?.punch) arms = lerpArms(restArms(ag), aimArms(ag, charLead), clamp(Math.min((t - aim.t0) / PUNCH_AT, (aim.t1 - t) / (PUNCH_TIME - PUNCH_AT - 0.1)), 0, 1));
+    else if (aim) arms = blendIn(ag, aimArms(ag, charLead, Math.max(0, ...aim.shots.map((s) => (t >= s && t < s + RECOIL ? 1 - (t - s) / RECOIL : 0)))), t, aim.t0, aim.t1);
     else if (act.dance !== undefined) arms = danceArms(ag, act.dance);
     else if (gs) arms = blendIn(ag, poseArms(ag, gs.gesture, charLead, t - gs.t0, level), t, gs.t0, gs.t1);
     else if (walking && place.run) arms = runArms(ag, place.moveT);
@@ -1755,6 +1822,7 @@ export function audioCues(ep: CompiledEpisode): AudioCue[] {
       if (!f.quiet) cues.push({ t: sc.start + f.t0, kind: 'sfx', beatId: f.beatId, sfx: 'whoosh' });
       if (f.at) cues.push({ t: sc.start + f.t1, kind: 'sfx', beatId: f.beatId, sfx: 'slap' });
     }
+    for (const s of sc.sounds) cues.push({ t: sc.start + s.t, kind: 'sfx', beatId: s.beatId, sfx: s.sfx });
     for (const i of sc.impacts) cues.push({ t: sc.start + i.t, kind: 'sfx', beatId: i.vehicle, sfx: 'crash' });
   }
   return cues.sort((a, b) => a.t - b.t);

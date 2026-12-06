@@ -65,6 +65,18 @@ function poof(age: number, life: number): ReactNode {
   );
 }
 
+/** A gun going off: a spiky flash for a couple of frames. */
+function muzzle(life: number): ReactNode {
+  const r = life < 0.5 ? 46 : 30;
+  return (
+    <g>
+      <path d={starPath(0, 0, r, 0.42, 9)} fill="#f2a122" />
+      <path d={starPath(0, 0, r * 0.66, 0.5, 7, 0.4)} fill="#f7dd5a" />
+      <circle r={r * 0.2} fill="#ffffff" />
+    </g>
+  );
+}
+
 const SHARDS = ['#a5713d', '#8a8378', '#c9bfae', '#6b4226', '#d7dbdd'];
 
 function debris(age: number, seed: number): ReactNode {
@@ -84,7 +96,7 @@ function debris(age: number, seed: number): ReactNode {
 }
 
 export function BurstShape({ b }: { b: BurstFrame }) {
-  const art = b.kind === 'fire' ? fire(b.step) : b.kind === 'smoke' ? smoke(b.age, b.seed) : b.kind === 'explosion' ? explosion(b.age, b.seed) : b.kind === 'poof' ? poof(b.age, b.life) : debris(b.age, b.seed);
+  const art = b.kind === 'fire' ? fire(b.step) : b.kind === 'smoke' ? smoke(b.age, b.seed) : b.kind === 'explosion' ? explosion(b.age, b.seed) : b.kind === 'poof' ? poof(b.age, b.life) : b.kind === 'muzzle' ? muzzle(b.life) : debris(b.age, b.seed);
   return (
     <g pointerEvents="none" transform={`translate(${b.x.toFixed(1)} ${b.y.toFixed(1)}) scale(${b.size})`}>
       {art}

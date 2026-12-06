@@ -82,9 +82,9 @@ function hash(s: string): number {
   return h >>> 0;
 }
 
-/** Outdoors in this town it's usually snowing. */
+/** Outdoors in this town it's usually snowing, unless the set is a warm place. */
 export function isSnowy(set: KitSet): boolean {
-  return set.place === 'exterior' && (set.ground === 'snow' || set.ground === 'road' || set.ground === 'sidewalk');
+  return !set.warm && set.place === 'exterior' && (set.ground === 'snow' || set.ground === 'road' || set.ground === 'sidewalk');
 }
 
 const isDark = (ctx: KitCtx) => ctx.time === 'night';
@@ -1952,6 +1952,168 @@ export const KIT_PIECES: KitPieceDef[] = [
     ),
   },
 
+  /* ---------- hot places and crime stories ---------- */
+  {
+    id: 'palm',
+    name: 'Palm Tree',
+    desc: 'Tall palm tree with coconuts; beaches, hot cities, motels. Scatter several at different scales.',
+    place: 'exterior',
+    anchor: 'ground',
+    w: 360,
+    h: 420,
+    defaultColor: '#3f9a3a',
+    render: (p) => {
+      const fronds: [number, number][] = [[-160, -236], [-128, -356], [-6, -416], [140, -384], [204, -262], [-84, -178], [128, -190]];
+      return (
+        <g className={nat}>
+          <path d="M -14 0 Q -36 -150 6 -302 L 30 -298 Q -4 -150 20 0 Z" fill="#a5713d" />
+          <path d="M -22 -60 l 36 -6 M -24 -120 l 34 -8 M -16 -180 l 32 -8 M -4 -240 l 30 -8" stroke="#7d5229" strokeWidth={5} strokeLinecap="round" />
+          {fronds.map(([tx, ty], i) => {
+            const mx = (18 + tx) / 2;
+            const my = (-300 + ty) / 2;
+            return <path key={i} d={`M 18 -300 Q ${mx} ${my - 70} ${tx} ${ty} Q ${mx} ${my - 8} 18 -300 Z`} fill={shade(p.color, i % 2 ? -0.16 : 0.06)} />;
+          })}
+          <circle cx={6} cy={-292} r={13} fill="#6b4226" />
+          <circle cx={30} cy={-286} r={13} fill="#7d5229" />
+        </g>
+      );
+    },
+  },
+  {
+    id: 'motel',
+    name: 'Motel',
+    desc: 'Long low roadside motel with numbered doors, windows and a roof sign (text = its name).',
+    place: 'exterior',
+    anchor: 'ground',
+    w: 660,
+    h: 360,
+    defaultColor: '#f0b9a0',
+    defaultColor2: '#2ec4c4',
+    text: true,
+    colors: 'color = walls, color2 = doors and sign',
+    render: (p, ctx) => {
+      const roof = shade(p.color, -0.4);
+      return (
+        <g>
+          <rect x={-320} y={-250} width={640} height={250} {...f(p.color)} />
+          <rect x={-334} y={-276} width={668} height={32} {...f(roof)} />
+          {isSnowy(ctx.set) && <path className={nat} d="M -334 -274 Q -170 -296 0 -280 Q 170 -296 334 -274 Z" fill={SNOW} />}
+          <rect x={-150} y={-356} width={300} height={82} rx={8} {...f('#fff')} />
+          {fitLabel(p, p.text || 'MOTEL', -315, 276, 68, shade(p.color2, -0.25), { max: 44, chars: 12, lines: 1 })}
+          {[-226, -16, 194].map((x, i) => (
+            <g key={x}>
+              <rect x={x - 40} y={-170} width={80} height={170} {...f(p.color2)} />
+              <circle cx={x + 24} cy={-84} r={6} fill="#f2c230" stroke={O} strokeWidth={2} />
+              <text x={x} y={-186} textAnchor="middle" fontFamily={DISPLAY} fontSize={24} fill={roof}>
+                {i + 1}
+              </text>
+              {winGrid({ x0: x + 56, y0: -170, cols: 1, rows: 1, ww: 80, wh: 80, gx: 0, gy: 0 }, ctx)}
+            </g>
+          ))}
+        </g>
+      );
+    },
+    lights: (p, ctx) => <g>{[-226, -16, 194].map((x, i) => <g key={x}>{litGrid({ x0: x + 56, y0: -170, cols: 1, rows: 1, ww: 80, wh: 80, gx: 0, gy: 0 }, ctx, hash(p.id) + i, 0.7)}</g>)}</g>,
+  },
+  {
+    id: 'plane',
+    name: 'Parked Plane',
+    desc: 'Small passenger jet parked side-on; airports and runways.',
+    place: 'exterior',
+    anchor: 'ground',
+    w: 880,
+    h: 330,
+    defaultColor: '#f4f4f4',
+    defaultColor2: '#2e6fd8',
+    colors: 'color = body, color2 = tail and stripe',
+    render: (p) => (
+      <g>
+        <path d="M -120 -100 L -110 -30 M 250 -100 L 250 -30" stroke={O} strokeWidth={8} strokeLinecap="round" />
+        <circle cx={-110} cy={-24} r={24} {...f('#2b2b2f')} />
+        <circle cx={250} cy={-24} r={24} {...f('#2b2b2f')} />
+        <path d="M -366 -196 L -430 -326 L -344 -326 L -246 -206 Z" {...f(p.color2)} />
+        <path d="M -390 -150 Q -390 -202 -300 -208 L 250 -208 Q 384 -202 430 -150 Q 384 -104 250 -100 L -300 -100 Q -390 -106 -390 -150 Z" {...f(p.color)} />
+        <rect x={-386} y={-146} width={800} height={12} fill={p.color2} />
+        {Array.from({ length: 9 }, (_, i) => (
+          <rect key={i} x={-226 + i * 56} y={-186} width={28} height={24} rx={8} fill="#4ab1ac" stroke={O} strokeWidth={2} />
+        ))}
+        <path d="M 306 -192 L 362 -176 L 340 -158 L 296 -162 Z" fill="#4ab1ac" stroke={O} strokeWidth={2} strokeLinejoin="round" />
+        <path d="M -40 -124 L -210 -58 L -80 -58 L 100 -124 Z" {...f(shade(p.color, -0.14))} />
+        <rect x={-96} y={-88} width={116} height={42} rx={20} {...f('#9aa3ad')} />
+      </g>
+    ),
+  },
+  {
+    id: 'cell-bars',
+    name: 'Cell Bars',
+    desc: 'Wall of prison bars. With "front": true it stands in front of the cast, locking them in the cell; otherwise it is the cell at the back.',
+    place: 'interior',
+    anchor: 'floor',
+    w: 480,
+    h: 580,
+    defaultColor: '#6b7078',
+    render: (p) => (
+      <g>
+        {Array.from({ length: 8 }, (_, i) => (
+          <rect key={i} x={-218 + i * 60} y={-556} width={16} height={534} {...f(p.color)} strokeWidth={2} />
+        ))}
+        <rect x={-240} y={-580} width={480} height={28} {...f(shade(p.color, -0.2))} />
+        <rect x={-240} y={-28} width={480} height={28} {...f(shade(p.color, -0.2))} />
+        <rect x={-240} y={-316} width={480} height={18} {...f(shade(p.color, -0.2))} strokeWidth={2} />
+        <rect x={150} y={-346} width={52} height={78} rx={4} {...f(shade(p.color, -0.35))} />
+        <circle cx={176} cy={-300} r={7} fill={O} />
+      </g>
+    ),
+  },
+  {
+    id: 'vault-door',
+    name: 'Vault Door',
+    desc: 'Round steel bank-vault door with a wheel handle, against the back wall.',
+    place: 'interior',
+    anchor: 'floor',
+    w: 420,
+    h: 440,
+    defaultColor: '#9aa3ad',
+    render: (p) => (
+      <g>
+        <rect x={-210} y={-440} width={420} height={440} rx={10} {...f(shade(p.color, -0.38))} />
+        <rect x={-232} y={-330} width={40} height={60} rx={6} {...f(shade(p.color, -0.2))} />
+        <rect x={-232} y={-170} width={40} height={60} rx={6} {...f(shade(p.color, -0.2))} />
+        <circle cx={0} cy={-220} r={192} {...f(p.color)} />
+        <circle cx={0} cy={-220} r={150} fill="none" stroke={shade(p.color, -0.25)} strokeWidth={6} />
+        {Array.from({ length: 10 }, (_, i) => {
+          const a = (i / 10) * Math.PI * 2;
+          return <circle key={i} cx={Math.cos(a) * 171} cy={-220 + Math.sin(a) * 171} r={9} fill={shade(p.color, -0.3)} stroke={O} strokeWidth={2} />;
+        })}
+        <path d="M -70 -220 L 70 -220 M 0 -290 L 0 -150 M -50 -270 L 50 -170 M -50 -170 L 50 -270" stroke={O} strokeWidth={12} strokeLinecap="round" />
+        <path d="M -70 -220 L 70 -220 M 0 -290 L 0 -150 M -50 -270 L 50 -170 M -50 -170 L 50 -270" stroke={shade(p.color, 0.3)} strokeWidth={6} strokeLinecap="round" />
+        <circle cx={0} cy={-220} r={70} fill="none" stroke={O} strokeWidth={14} />
+        <circle cx={0} cy={-220} r={70} fill="none" stroke={shade(p.color, 0.3)} strokeWidth={8} />
+        <circle cx={0} cy={-220} r={20} {...f(shade(p.color, -0.3))} />
+      </g>
+    ),
+  },
+  {
+    id: 'disco-ball',
+    name: 'Disco Ball',
+    desc: 'Mirror ball hanging from the ceiling; nightclubs, bars and parties.',
+    place: 'interior',
+    anchor: 'wall',
+    w: 140,
+    h: 330,
+    defaultY: 330,
+    defaultColor: '#c9d3dc',
+    render: (p) => (
+      <g>
+        <path d="M 0 -128 L 0 -340" stroke={O} strokeWidth={4} />
+        <circle cx={0} cy={-64} r={64} {...f(p.color)} />
+        <path d="M -62 -84 Q 0 -100 62 -84 M -64 -60 Q 0 -74 64 -60 M -58 -36 Q 0 -46 58 -36 M -30 -122 Q -46 -64 -30 -8 M 0 -128 L 0 0 M 30 -122 Q 46 -64 30 -8" fill="none" stroke={shade(p.color, -0.3)} strokeWidth={2.5} />
+        <path d="M -36 -96 l 16 -4 l 2 14 l -16 4 Z M 14 -70 l 18 -2 l 0 14 l -18 2 Z M -20 -40 l 16 2 l -2 14 l -16 -2 Z" fill="#ffffff" />
+      </g>
+    ),
+    lights: () => <path d={`${starPath(-78, -110, 16, 0.3, 4)} ${starPath(84, -46, 20, 0.3, 4)} ${starPath(-40, 14, 12, 0.3, 4)}`} fill={GLOW} />,
+  },
+
   /* ---------- outdoor props ---------- */
   {
     id: 'pine',
@@ -2704,6 +2866,24 @@ function backdropLayer(set: KitSet): ReactNode {
           ))}
         </g>
       );
+    case 'ocean': {
+      const isle = (x: number, w: number) => (
+        <g key={x} className={nat}>
+          <path d={`M ${x - w} ${base - 96} Q ${x} ${base - 96 - w * 0.36} ${x + w} ${base - 96} Z`} fill="#e8d29a" />
+          <path d={`M ${x} ${base - 100 - w * 0.16} q -6 -40 6 -74`} fill="none" stroke="#a5713d" strokeWidth={6} strokeLinecap="round" />
+          <path d={`M ${x + 6} ${base - 174 - w * 0.16} q -44 -22 -62 8 q 34 -14 62 -8 q 40 -26 66 2 q -36 -10 -66 -2 q -6 -34 -34 -40 q 26 8 34 40 Z`} fill="#3f9a3a" />
+        </g>
+      );
+      return (
+        <g>
+          <rect className={nat} x={0} y={base - 110} width={SCENE_W} height={150} fill="#3aa0d8" />
+          <path className={nat} d={`M 0 ${base - 110} h ${SCENE_W} v 10 h ${-SCENE_W} Z`} fill="#8fd0ee" />
+          <path d={`M 120 ${base - 70} h 90 M 520 ${base - 84} h 120 M 980 ${base - 64} h 100 M 1320 ${base - 80} h 130 M 760 ${base - 40} h 80`} stroke="#8fd0ee" strokeWidth={5} strokeLinecap="round" />
+          {isle(290, 150)}
+          {isle(1290, 110)}
+        </g>
+      );
+    }
     default:
       return null;
   }
@@ -2744,11 +2924,34 @@ function groundLayer(set: KitSet): ReactNode {
       return <path className={nat} d={hill} fill="#9a7a52" />;
     case 'sand':
       return <path className={nat} d={hill} fill="#e8d29a" />;
+    case 'water':
+    case 'dock': {
+      // The sea, with waves that get bigger toward the camera. A dock adds the boards people stand on, with boats moored behind it.
+      const rows = [740, 790, 850, 920, 980];
+      return (
+        <g>
+          <rect className={nat} x={0} y={GROUND_TOP - 10} width={SCENE_W} height={SCENE_H - GROUND_TOP + 10} fill="#3aa0d8" />
+          {rows.map((y, r) => (
+            <path key={y} className={nat} d={Array.from({ length: 5 }, (_, i) => `M ${i * 340 + (r % 2) * 170 - 40} ${y} q ${20 + r * 5} ${-12 - r * 2} ${40 + r * 10} 0 q ${20 + r * 5} ${-12 - r * 2} ${40 + r * 10} 0`).join(' ')} fill="none" stroke="#8fd0ee" strokeWidth={4 + r} strokeLinecap="round" />
+          ))}
+          {set.ground === 'dock' && (
+            <g>
+              {[90, 470, 850, 1230, 1560].map((x) => (
+                <rect key={x} x={x - 16} y={856} width={32} height={70} {...f('#7d5229')} />
+              ))}
+              <rect x={0} y={896} width={SCENE_W} height={104} {...f('#b88a55')} />
+              <path d={`M 0 930 L ${SCENE_W} 930 M 0 964 L ${SCENE_W} 964`} stroke="#8f6a3e" strokeWidth={4} />
+              <path d={Array.from({ length: 9 }, (_, i) => `M ${i * 190 + 60} 898 v 32 M ${i * 190 + 150} 930 v 34 M ${i * 190 + 30} 964 v 36`).join(' ')} stroke="#8f6a3e" strokeWidth={3} />
+            </g>
+          )}
+        </g>
+      );
+    }
     case 'road': {
       // Like Main Street: a snowy verge, the road, the curb, then the pavement people stand on.
       return (
         <g>
-          <path className={nat} d={`M 0 ${GROUND_TOP} Q 400 ${GROUND_TOP - 20} 800 ${GROUND_TOP} T 1600 ${GROUND_TOP - 6} L 1600 760 L 0 760 Z`} {...f(SNOW)} />
+          <path className={nat} d={`M 0 ${GROUND_TOP} Q 400 ${GROUND_TOP - 20} 800 ${GROUND_TOP} T 1600 ${GROUND_TOP - 6} L 1600 760 L 0 760 Z`} {...f(set.warm ? '#6db33f' : SNOW)} />
           <rect x={0} y={740} width={1600} height={130} {...f(ROAD)} />
           <path d="M 0 805 L 1600 805" stroke="#f2c230" strokeWidth={8} strokeDasharray="70 50" />
           <rect x={0} y={870} width={1600} height={18} {...f('#9792a1')} />
@@ -2770,7 +2973,7 @@ function groundLayer(set: KitSet): ReactNode {
           {Array.from({ length: 12 }, (_, i) => (
             <path key={i} d={`M ${800 + (i * 150 - 825) * 0.7} ${GROUND_TOP + 18} L ${i * 150 - 25} 1000`} stroke="#c4c4c4" strokeWidth={3} />
           ))}
-          <path className={nat} d={`M 0 ${GROUND_TOP + 2} q 80 -26 160 0 q 60 -18 120 0 Z M 1220 ${GROUND_TOP + 2} q 100 -30 200 0 q 100 -24 180 0 Z`} fill={SNOW} />
+          {!set.warm && <path className={nat} d={`M 0 ${GROUND_TOP + 2} q 80 -26 160 0 q 60 -18 120 0 Z M 1220 ${GROUND_TOP + 2} q 100 -30 200 0 q 100 -24 180 0 Z`} fill={SNOW} />}
         </g>
       );
     default:
@@ -2955,8 +3158,8 @@ export function defaultKitSet(place: 'interior' | 'exterior'): KitSet {
 
 const WALL_STYLES: KitSet['wallStyle'][] = ['plain', 'stripes', 'panels', 'brick', 'tiles', 'wainscot'];
 const FLOOR_STYLES: KitSet['floorStyle'][] = ['plain', 'boards', 'tiles', 'carpet', 'checker'];
-const GROUNDS: KitSet['ground'][] = ['snow', 'grass', 'road', 'sidewalk', 'dirt', 'sand'];
-const BACKDROPS: KitSet['backdrop'][] = ['mountains', 'town', 'forest', 'city', 'none'];
+export const GROUNDS: KitSet['ground'][] = ['snow', 'grass', 'road', 'sidewalk', 'dirt', 'sand', 'water', 'dock'];
+export const BACKDROPS: KitSet['backdrop'][] = ['mountains', 'town', 'forest', 'city', 'ocean', 'none'];
 const TIMES: TimeOfDay[] = ['day', 'dusk', 'night'];
 
 export function kitCatalogForPrompt(): string {
@@ -2966,7 +3169,8 @@ export function kitCatalogForPrompt(): string {
     'PAPER SET KIT (a set is { "kind": "kit", "place", "time", ...style, "pieces": [...] })',
     `place: interior | exterior. time: ${TIMES.join(' | ')}.`,
     `Interior: wall colour + wallStyle (${WALL_STYLES.join(' | ')}) + wallAccent colour; floor colour + floorStyle (${FLOOR_STYLES.join(' | ')}). The wall meets the floor at y=${FLOOR_Y}.`,
-    `Exterior: ground (${GROUNDS.join(' | ')}; "road" = road across the middle with a pavement in front), backdrop (${BACKDROPS.join(' | ')}), optional sky colour. Ground starts at y=${GROUND_TOP}.`,
+    `Exterior: ground (${GROUNDS.join(' | ')}; "road" = road across the middle with a pavement in front; "water" = open sea, for boats; "dock" = the sea with a wooden dock along the front that people stand on), backdrop (${BACKDROPS.join(' | ')}; "ocean" = the sea on the horizon, for beaches), optional sky colour. Ground starts at y=${GROUND_TOP}.`,
+    'Hot places (beaches, deserts, tropical cities) take "warm": true: no snow on the roads, roofs or trees. Use sand or grass, palms instead of pines, and no snow weather.',
     'Piece = { "id", "type", "x", "y"?, "scale"?, "color"?, "color2"?, "text"?, "flip"?, "front"? }. x = centre of the base (0–1600); y = where the base stands.',
     `Placement: wall pieces hang on the back wall (y = bottom edge); back-wall furniture stands around y 690–720; outdoor buildings stand around y 720; characters stand at y≈930. Pieces at y 960–1000 with "front": true are drawn IN FRONT of the characters (counters, desks and podiums people stand behind). Leave the middle (x 450–1150, in front of y 760) mostly clear for the cast.`,
     'Colours are #hex. Sizes are natural at scale 1 (kids are ~370 tall, adults ~610).',
@@ -3003,6 +3207,15 @@ const ALIASES: Record<string, string> = {
   stage: 'curtain-stage',
   'police': 'police-station',
   'bulletin': 'bulletin-board',
+  'palm-tree': 'palm',
+  bars: 'cell-bars',
+  'prison-bars': 'cell-bars',
+  'jail-bars': 'cell-bars',
+  cell: 'cell-bars',
+  vault: 'vault-door',
+  airplane: 'plane',
+  jet: 'plane',
+  'mirror-ball': 'disco-ball',
 };
 
 const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
@@ -3070,5 +3283,6 @@ export function normalizeKitSet(input: unknown): KitSet {
   };
   const sky = hex(o.sky);
   if (sky) set.sky = sky;
+  if (o.warm === true) set.warm = true;
   return set;
 }

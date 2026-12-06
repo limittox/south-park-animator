@@ -3,7 +3,7 @@ import type { CastMember, Crowd, KitPiece, KitSet, Scene, TimeOfDay, Transition,
 import { getVehicleDef, VEHICLES } from '../sets/vehicles';
 import { TRANSITION_LIST, WEATHER_LIST } from '../episode/catalog';
 import { SCENES } from '../scenes/backgrounds';
-import { defaultKitSet, getPieceDef, KIT_PIECES } from '../sets/kit';
+import { BACKDROPS, defaultKitSet, getPieceDef, GROUNDS, KIT_PIECES } from '../sets/kit';
 import { newId } from '../episode/normalize';
 import { SetLayer } from '../render/FrameSvg';
 import { FaceSelect } from './FaceSelect';
@@ -135,8 +135,6 @@ const PresetThumb = memo(function PresetThumb({ id }: { id: string }) {
 
 const WALL_STYLES: KitSet['wallStyle'][] = ['plain', 'stripes', 'panels', 'brick', 'tiles', 'wainscot'];
 const FLOOR_STYLES: KitSet['floorStyle'][] = ['plain', 'boards', 'tiles', 'carpet', 'checker'];
-const GROUNDS: KitSet['ground'][] = ['snow', 'grass', 'road', 'sidewalk', 'dirt', 'sand'];
-const BACKDROPS: KitSet['backdrop'][] = ['mountains', 'town', 'forest', 'city', 'none'];
 
 function PieceRow({ p, set, onChange, onRemove }: { p: KitPiece; set: KitSet; onChange: (p: KitPiece, merge?: string) => void; onRemove: () => void }) {
   const def = getPieceDef(p.type);
@@ -322,6 +320,9 @@ export function SetPanel({ scene, cast, onScene }: Props & { cast: CastMember[] 
                       <option key={s}>{s}</option>
                     ))}
                   </select>
+                </label>
+                <label className="check">
+                  <input type="checkbox" checked={!!set.warm} onChange={(e) => setKit({ warm: e.target.checked })} /> Warm place (no snow)
                 </label>
               </>
             )}
