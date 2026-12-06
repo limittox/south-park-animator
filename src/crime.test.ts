@@ -7,6 +7,8 @@ import { normalizeEpisode, propId } from './episode/normalize';
 import { audioCues, compileEpisode, sampleEpisode, type SceneFrame } from './episode/timeline';
 import { HELD } from './character/parts/held';
 import { VEHICLES } from './sets/vehicles';
+import { keepPropsInTheirScenes } from './ai/director';
+import { CAST_SYSTEM } from './ai/prompts';
 import { KIT_PIECES } from './sets/kit';
 import { SFX_IDS } from './episode/catalog';
 import type { KitSet } from './episode/types';
@@ -176,5 +178,33 @@ describe('hot places', () => {
     expect(cold.length).toBeGreaterThan(warm.length);
     const indoors = draw(play({ set: { kind: 'kit', place: 'interior', time: 'night', pieces: [{ type: 'cell-bars', x: 300 }, { type: 'vault-door', x: 800 }, { type: 'disco-ball', x: 1300 }] }, blocking: [{ who: 'Dad', x: 500, hold: 'handcuffs' }], beats: [{ who: 'Dad', gesture: 'cuffed', duration: 1 }] }).frame(0.5));
     expect(indoors).toContain('<svg');
+  });
+});
+
+describe('props stay in the scenes that use them', () => {
+  // What the AI path builds: the cast designer read the same script and put the scene's prop in the look too.
+  const designed = (looks: Record<string, string>, scenes: unknown[]) => keepPropsInTheirScenes(normalizeEpisode({ cast: Object.entries(looks).map(([name, held]) => ({ name, look: { held } })), scenes }, ''));
+  const held = (ep: ReturnType<typeof designed>) => ep.cast.map((m) => m.look.held);
+  const talk = { blocking: [{ who: 'Lu', x: 500 }, { who: 'Rex', x: 1100 }], beats: [{ who: 'Lu', text: 'Hi.' }] };
+
+  it('takes a prop out of a look when a scene hands it to them, so they are empty-handed everywhere else', () => {
+    const ep = designed({ Lu: 'rifle', Rex: 'cane' }, [{ ...talk, beats: [{ who: 'Lu', hold: 'rifle' }, { who: 'Lu', text: 'Hands up.' }] }, talk]);
+    // Rex's cane is in no scene's directions: it's part of who he is, and stays.
+    expect(held(ep)).toEqual(['none', 'cane']);
+    ep.titleCard = false;
+    const c = compileEpisode(ep, new Map());
+    const holding = (scene: number) => (sampleEpisode(c, c.scenes[scene].start + c.scenes[scene].duration - 0.2) as SceneFrame).actors.find((a) => a.castId === 'lu')!.c.held;
+    expect(holding(0)).toBe('rifle');
+    expect(holding(1)).toBe('none');
+  });
+
+  it('counts a prop they start a scene with, one they hold together with someone, and a gun they only fire', () => {
+    expect(held(designed({ Lu: 'phone', Rex: 'none' }, [{ ...talk, blocking: [{ who: 'Lu', x: 500, hold: 'phone' }, { who: 'Rex', x: 1100 }] }]))).toEqual(['none', 'none']);
+    expect(held(designed({ Lu: 'cash', Rex: 'cash' }, [{ ...talk, beats: [{ who: 'Lu', also: ['Rex'], hold: 'cash' }] }]))).toEqual(['none', 'none']);
+    expect(held(designed({ Lu: 'pistol', Rex: 'pistol' }, [{ ...talk, beats: [{ who: 'Lu', action: 'shoot', lookAt: 'Rex' }] }]))).toEqual(['none', 'pistol']);
+  });
+
+  it('tells the cast designer to leave scene props out of the look', () => {
+    expect(CAST_SYSTEM).toContain('"held" is what they carry in EVERY scene');
   });
 });

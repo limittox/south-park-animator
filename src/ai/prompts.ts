@@ -128,6 +128,7 @@ Read the script and design every character who speaks or appears, using ONLY the
 - Designs must be original. If the script names characters from an existing TV show, create a fresh design that suits the script's description of them; never recreate another show's character designs or signature outfits.
 - Make the cast easy to tell apart at a glance: different hats, hair, coat colours and silhouettes. Kids in this town wear winter gear outdoors (beanies, pom hats, puffy coats, mittens).
 - Match age: children use kid/husky/skinny bodies, grown-ups adult/dadbod/buff/lanky.
+- "held" is what they carry in EVERY scene, so it is "none" for almost everyone. Use it only for a prop that is part of who they are (an old man's cane, a reporter's microphone). Anything the script has them pick up, pull out or use in a scene (a gun, a phone, money, a sign) is the director's job, not yours: leave it out, or they will carry it through the whole episode.
 - Use expressive but default-friendly faces: most characters should have "classic" eyes and a neutral mouth (smile/flat), because moods are animated on top.
 - Voices: pick a voice id that suits the character. Kids in this style are adult voices sped up and pitched up, so give kids pitch +3 to +6 semitones and adults -2 to +1. tempo is 0.9 to 1.15. "style" is a short standing acting note: age, attitude, accent ("a whiny, entitled nine-year-old boy", "a weary, monotone middle-aged teacher").
 
@@ -273,6 +274,7 @@ export function editSystem(): string {
 
 CHARACTER PARTS (for changing how someone looks)
 ${characterReference()}
+A look's "held" prop is in their hand in every scene. For a prop in one scene, use that scene's blocking "hold" or a beat's "hold" instead.
 
 YOU ARE NOW EDITING
 The user is watching the animation and asks for changes. You get the current episode data and their request. Change only what they ask for (plus anything that must change with it), keep everything else exactly as it is, and keep existing beat "id" values for beats you keep.

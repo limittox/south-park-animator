@@ -3,6 +3,7 @@ import type { CastMember, Episode, Scene } from '../episode/types';
 import { normalizeCastMember, normalizeEpisode, normalizeLook, normalizeScene, normalizeVoice, resolveCast } from '../episode/normalize';
 import { parseScript } from '../episode/parseScript';
 import { DEFAULT_CHARACTER } from '../data/defaults';
+import { GUN_MUZZLE } from '../character/parts/held';
 import type { Settings } from '../store/settings';
 import { chatJson, listModels, type ChatMessage } from './openrouter';
 import { CAST_SYSTEM, characterReference, editSystem, scenesSystem, voiceReference } from './prompts';
@@ -70,7 +71,25 @@ export async function directScript(script: string, settings: Settings, crew: Cre
   const c = isObj(castOut) ? castOut : {};
   const s = isObj(scenesOut) ? scenesOut : {};
   const episode = normalizeEpisode({ title: c.title, cast: c.cast, scenes: s.scenes }, script);
-  return applyCrew(applyScriptSigns(episode, script), crew);
+  return applyCrew(applyScriptSigns(keepPropsInTheirScenes(episode), script), crew);
+}
+
+/**
+ * A prop the scenes put in someone's hand belongs to those scenes. The cast designer reads the same script and
+ * tends to put it in their look as well, which has them carrying it through every other scene.
+ */
+export function keepPropsInTheirScenes(episode: Episode): Episode {
+  const handed = new Set<string>();
+  for (const s of episode.scenes) {
+    for (const b of s.blocking) if (b.hold) handed.add(`${b.who} ${b.hold}`);
+    for (const b of s.beats)
+      for (const who of [b.who, ...(b.also ?? [])]) {
+        if (who && b.hold) handed.add(`${who} ${b.hold}`);
+        // Shooting pulls a gun by itself.
+        if (who && b.action === 'shoot') for (const gun of Object.keys(GUN_MUZZLE)) handed.add(`${who} ${gun}`);
+      }
+  }
+  return { ...episode, cast: episode.cast.map((m) => (handed.has(`${m.id} ${m.look.held}`) ? { ...m, look: { ...m.look, held: 'none' } } : m)) };
 }
 
 /** A sign says what the script says. The cast designer rarely fills it in, which leaves the creator's default words. */
