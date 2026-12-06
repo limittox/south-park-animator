@@ -140,6 +140,9 @@ export const CharacterGroup = memo(function CharacterGroup({ c, talk = 0, mouthS
   const showHair = !hat.hidesHair && !hat.hidesFace;
   const hairClip = hairClipId ? `url(#${hairClipId})` : undefined;
   const backClip = backClipId ? `url(#${backClipId})` : undefined;
+  // The hair behind the head. Under a hat it's cut off at the brim, or swapped for hair that comes out from under it.
+  const backHair = (): ReactNode =>
+    hairClipId && hair.under ? <g transform={`translate(0 ${hat.clipHairAbove! + hatDrop})`}>{hair.under(ctx(c.hairColor))}</g> : <g clipPath={backClip}>{hair.back?.(ctx(c.hairColor))}</g>;
 
   const photo = c.usePhotoFace && c.photoFace ? c.photoFace : null;
   const canadian = !!shape.canadian;
@@ -290,7 +293,7 @@ export const CharacterGroup = memo(function CharacterGroup({ c, talk = 0, mouthS
       {showHair && hair.front && part('hair', <g clipPath={hairClip}>{hair.front(ctx(c.hairColor))}</g>, 'hairfront')}
       {coverNode()}
       {cover && lowerEdge}
-      {showHair && hair.back && part('hair', <g clipPath={backClip}>{hair.back(ctx(c.hairColor))}</g>, 'hairback')}
+      {showHair && hair.back && part('hair', backHair(), 'hairback')}
       {(hat.rear ?? hat.front) && part('hat', <g transform={hatT}>{(hat.rear ?? hat.front)!(ctx(c.hatColor))}</g>, 'hat')}
     </>
   );
@@ -450,7 +453,7 @@ export const CharacterGroup = memo(function CharacterGroup({ c, talk = 0, mouthS
       {pet.render && part('sidekick', pet.render(ctx(c.sidekickColor ?? c.heldColor)))}
       {neck.back && !rear && part('neck', side ? <g clipPath={`url(#${rearId})`}><g transform={`translate(${-body.w * 0.7} 0)`}>{neck.back({ ...ctx(c.neckColor), g: slimG })}</g></g> : neck.back(ctx(c.neckColor)))}
       {showHair && hair.back && !rear && (
-        <g transform={headT}>{part('hair', <g clipPath={side ? `url(#${backHairId})` : undefined}><g transform={side ? (hair.tail ? 'scale(-1 1)' : `translate(${-SIDE_HAIR_BACK} 0)`) : undefined}><g clipPath={backClip}>{hair.back(ctx(c.hairColor))}</g></g></g>)}</g>
+        <g transform={headT}>{part('hair', <g clipPath={side ? `url(#${backHairId})` : undefined}><g transform={side ? (hair.tail ? 'scale(-1 1)' : `translate(${-SIDE_HAIR_BACK} 0)`) : undefined}>{backHair()}</g></g>)}</g>
       )}
       {hat.back && <g transform={headT}>{part('hat', <g transform={hatT}>{hat.back(ctx(c.hatColor))}</g>)}</g>}
       {far && armsVisible && part('top', armStrip(far), 'far-arm')}

@@ -17,6 +17,11 @@ export interface HairDef extends ItemBase {
   tail?: boolean;
   /** Side on, facing right, where the front art won't do. */
   side?: Render;
+  /**
+   * Replaces `back` under a hat, for hair that starts on top of the head: a hat hides everything above its
+   * brim, which would leave the rest hanging in mid-air. Drawn with y = 0 at the hat's hairline.
+   */
+  under?: Render;
   /** A fringe over the left eye: the eyes don't look that way, or the other pupil goes under it too. */
   overEye?: boolean;
 }
@@ -213,6 +218,8 @@ export const HAIR: HairDef[] = [
     back: (c) => (
       <path d="M 70 -100 C 150 -120 200 -60 180 40 C 172 80 150 100 140 90 C 160 40 150 -40 90 -60 Z" {...fill(shade(c.color, -0.06))} />
     ),
+    // Pulled out from under the brim at the back of the head.
+    under: (c) => <path d="M 96 -4 C 150 -10 188 14 182 62 C 176 100 154 120 144 110 C 160 70 152 34 96 24 Z" {...fill(shade(c.color, -0.06))} />,
     front: (c) => (
       <g>
         <path d={`${dome(126, -20, -122)} C 100 -50 60 -62 0 -62 C -60 -62 -100 -50 -126 -20 Z`} {...fill(c.color)} />

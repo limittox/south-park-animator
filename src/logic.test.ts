@@ -2300,3 +2300,16 @@ describe('pupils stay in view', () => {
     expect(moved(draw({ eyes: 'crossed' }, 1)).every(([x]) => x === 0)).toBe(true);
   });
 });
+
+describe('hair under a hat', () => {
+  const draw = (hat: string) => renderToStaticMarkup(createElement('svg', null, createElement(CharacterGroup, { c: { ...DEFAULT_CHARACTER, hair: 'ponytail', hat } })));
+
+  it('pulls a ponytail out from under the brim instead of leaving half of it in mid-air', () => {
+    // The tail starts on top of the head, where a hat hides it: cut off at the brim, the rest would float.
+    expect(draw('none')).toContain('M 70 -100 C 150 -120');
+    expect(draw('pom')).not.toContain('M 70 -100 C 150 -120');
+    expect(draw('pom')).toContain('M 96 -4 C 150 -10');
+    // It hangs from the hat's own hairline.
+    expect(draw('pom')).toContain('translate(0 -30)');
+  });
+});
