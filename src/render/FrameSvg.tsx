@@ -200,6 +200,38 @@ function Subtitle({ who, text, size: { w, h } }: { who: string; text: string; si
   );
 }
 
+/**
+ * A TV news banner: a red label and the headline on a strip. Along the lower third in landscape; on a phone the bottom
+ * belongs to the app and the middle to faces, so it goes across the top.
+ */
+function NewsBanner({ text, age, size: { w, h } }: { text: string; age: number; size: Size }) {
+  const cut = /^([^:]{2,18}):\s+(.+)$/.exec(text);
+  const label = (cut?.[1] ?? 'Breaking news').toUpperCase();
+  const headline = (cut?.[2] ?? text).toUpperCase();
+  const tall = w < h;
+  const bar = tall ? 92 : 76;
+  const y = tall ? h * 0.115 : h - 210;
+  const labelW = Math.min(w * 0.42, label.length * bar * 0.36 + 44);
+  const room = w - labelW - 40;
+  // A long headline shrinks to fit the strip.
+  const fontSize = Math.min(bar * 0.52, room / (headline.length * 0.6));
+  // It slides in from the left.
+  const k = Math.min(1, age / 0.3);
+  return (
+    <g transform={`translate(${(-w * (1 - k) ** 2).toFixed(1)} ${y.toFixed(0)})`}>
+      <rect width={w} height={bar} fill="#f4f4f4" />
+      <rect y={bar} width={w} height={8} fill="#1d3a8a" />
+      <rect width={labelW} height={bar} fill="#d33b2c" />
+      <text x={labelW / 2} y={bar * 0.68} textAnchor="middle" fontFamily={DISPLAY} fontSize={bar * 0.46} fill="#fff">
+        {label}
+      </text>
+      <text x={labelW + 20} y={bar / 2 + fontSize * 0.36} fontFamily="'Nunito', 'Arial', sans-serif" fontWeight={900} fontSize={fontSize.toFixed(1)} fill="#1d1d1d">
+        {headline}
+      </text>
+    </g>
+  );
+}
+
 /** Pop-up captions show a few words at a time: up to three, fewer if they're long, and never running on past the end of a sentence. */
 export function popChunks(words: TimedWord[]): { t: number; words: TimedWord[] }[] {
   const groups: TimedWord[][] = [];
@@ -410,6 +442,7 @@ function SceneContent({ frame, half, renderActor, sceneOverlay, screenImage }: P
 function Overlays({ frame, subtitles, freeCamera, size, captionY }: Pick<FrameSvgProps, 'subtitles' | 'freeCamera'> & { frame: SceneFrame; size: Size; captionY?: number }) {
   return (
     <>
+      {frame.banner && <NewsBanner text={frame.banner.text} age={frame.banner.age} size={size} />}
       {frame.caption && <Caption text={frame.caption} size={size} />}
       {subtitles && frame.subtitle && (subtitles === 'pop' && frame.subtitle.words ? <PopCaption words={frame.subtitle.words} at={frame.subtitle.at ?? 0} y={captionY} size={size} /> : <Subtitle who={frame.subtitle.who} text={frame.subtitle.text} size={size} />)}
       {frame.flash > 0 && <rect width={size.w} height={size.h} fill="#fff" opacity={frame.flash} />}

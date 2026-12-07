@@ -167,6 +167,7 @@ Scene = {
   "ambience": the sound of the place, one of ${AMBIENCE_LIST.map((w) => w.id).join(', ')},
   "music": music playing as the scene opens, one of ${MUSIC_LIST.map((w) => w.id).join(', ')}; leave out for none,
   "travel": "right" or "left" when the scene opens already on the move (a chase, a drive); leave out otherwise,
+  "banner": "a TV news banner across the screen for the scene: the headline, or \"LABEL: headline\"; leave out for none",
   "blocking": [ { "who": "name", "x": 560, "depth": 0, "mood": "happy", "offstage": false, "flip": false, "sit": "couch", "lie": "bed", "in": "car", "hold": "phone", "screen": true, "face": "away" } ],  // sit / lie / in / hold / screen / face only when needed
   "vehicles": [ { "id": "car", "type": "${VEHICLES.map((v) => v.id).join('|')}", "x": 800, "color": "#hex", "offstage": true, "lane": "back|front" } ],  // only if a vehicle appears
   "beats": [ Beat ],
@@ -196,12 +197,13 @@ Beat = {
   "drift": { "item": "prop id", "style": "blow|roll|fall", "from": "left|right", "x": 800 },  // a prop going by on its own
   "lookAt": "name the speaker looks at (default: nearest person); on a silent beat only the eyes move, a side-eye",
   "face": "front|away|left|right or a name",  // which way "who" and "also" face from this beat on
-  "shot": { "type": "wide|medium|close", "on": ["names"], "push": false, "pan": false, "follow": false },  // camera change at the start of the beat; omit to keep the current shot
+  "shot": { "type": "wide|medium|close", "on": ["names"], "push": false, "pan": false, "follow": false, "crash": false },  // camera change at the start of the beat; omit to keep the current shot
   "sfx": sound effect, "effect": screen effect,
   "caption": "on-screen text for time jumps or signs",
   "weather": "the weather from this beat on, for snow that starts or stops during the scene",
   "music": "the music from this beat on; \"none\" stops it",
   "travel": "right" or "left" to set off from this beat on, "none" to stop,
+  "banner": "a news banner from this beat on; \"none\" takes it down",
   "duration": seconds (silent beats only), "pauseAfter": seconds of silence after the beat
 }
 Leave out any field you don't need. Silent beats (no text) are for actions, entrances, reactions and pauses.
@@ -243,6 +245,10 @@ STAGE BUSINESS
 - Food and drink: the "eat" and "drink" gestures use whatever "who" holds, so set "hold" on the same beat if they aren't holding it yet.
 - Throwing: the "throw" action sends what "who" holds at "lookAt", or out of shot if there's no "lookAt". Set "hold" on the same beat if they aren't holding it yet. The prop leaves their hand.
 - Props: "hold" puts a prop in "who"'s hand (pick something up, pull out a phone); "give" hands it to someone, who should be standing near them. Blocking "hold" sets the prop they start the scene with.
+- Crash zoom: "crash": true on a medium or close shot slams in from the last shot in a fraction of a second, with a whoosh. It is for a punchline, a shock or a dramatic accusation: once or twice an episode at most.
+- News: anything on the news gets a "banner": the headline in a few words ("ALIENS LAND IN TOWN"), under BREAKING NEWS unless you give a label ("LIVE: Town hall meeting"). Put it on the scene for a news report, or on a beat when the story breaks.
+- Phones and screens: anyone on a screen, and the far end of a split-screen phone call, already sounds tinny; nothing to set.
+- Montages: when the script has a montage, give each moment its own short scene: "hold": 0.3, "sting": false, one or two silent beats with "pauseAfter" about 1.3, and the same "music" on every one of them (usually "upbeat"), so it plays straight through. No dialogue unless the script has some.
 - Camera moves: a shot normally cuts. "pan": true glides there from the last shot over about a second: from one person to another, in on someone, or back out to wide. "follow": true keeps a medium or close shot on "on" as they walk or run. "push": true creeps in slowly during the beat.
 - Facing: people face the camera, and turn side on by themselves to walk or run. "face" turns "who" and stays until they next walk: "away" puts their back to the camera (brooding, ignoring someone, looking out of a window, watching a stage); "left", "right" or a person's name turns them side on (squaring up to someone, a talk in profile); "front" brings them back. Blocking "face" sets it at the start of a scene. An "exit" with "side": "back" walks away from the camera, through the nearest door or off into the distance outdoors, for a sad or dramatic exit; indoors with no door they leave by the side instead.
 - Eyes: a silent beat with "lookAt" slides just the eyes to that person, with no head turn. Good for a side-eye before a deadpan line.

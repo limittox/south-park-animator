@@ -87,6 +87,8 @@ const LANE_FRONT = 70;
 export const PASSENGER_SCALE = 0.62;
 /** A pan from one shot to the next. */
 const PAN_TIME = 1;
+/** A crash zoom gets there this fast, then punches in a touch further and settles. */
+const CRASH_ZOOM = 0.18;
 const FADE_TIME = 15 / FPS;
 const DISSOLVE_TIME = 25 / FPS;
 /** How far the pupils slide toward someone the head is already turned to. */
@@ -272,6 +274,8 @@ export interface CompiledScene {
   skies: { t: number; weather: Weather }[];
   /** Changes of music during the scene. */
   scores: { t: number; music: MusicId }[];
+  /** News banners going up and coming down ("none"). */
+  banners: { t: number; text: string }[];
   /** When the scenery speeds up or stops: scene units a second, the sign saying which way everyone is heading. */
   travels: { t: number; speed: number }[];
   screen: ScreenSpot;
@@ -788,6 +792,7 @@ export function compileScene(scene: Scene, index: number, start: number, cast: M
   const reactions: CompiledScene['reactions'] = [];
   const skies: CompiledScene['skies'] = [];
   const scores: CompiledScene['scores'] = [];
+  const banners: CompiledScene['banners'] = scene.banner ? [{ t: 0, text: scene.banner }] : [];
   // Only a built outdoor set can stream past. With a vehicle about it goes by at driving speed.
   const canTravel = scene.set.kind === 'kit' && scene.set.place === 'exterior';
   const cruise = scene.vehicles?.length ? DRIVE_SCROLL : RUN_SPEED;
@@ -890,6 +895,7 @@ export function compileScene(scene: Scene, index: number, start: number, cast: M
     for (const [id, mood] of Object.entries(beat.reactions ?? {})) tracks.get(id)?.moods.push({ t, mood });
     if (beat.weather) skies.push({ t, weather: beat.weather });
     if (beat.music) scores.push({ t, music: beat.music });
+    if (beat.banner) banners.push({ t, text: beat.banner });
     if (beat.travel && canTravel) travels.push({ t, speed: beat.travel === 'none' ? 0 : beat.travel === 'left' ? -cruise : cruise });
     if (beat.crowd) reactions.push({ t0: t, t1: Math.max(end, t + REACTION_TIME), kind: beat.crowd });
     if (beat.burst) {
@@ -946,7 +952,7 @@ export function compileScene(scene: Scene, index: number, start: number, cast: M
     }
   }
 
-  return { scene, index, start, duration, groundY, beats, tracks: [...tracks.values()], vehicles: [...vehicles.values()], shots, flights, bursts, impacts, sounds, extras: crowdOf(scene), reactions, skies, scores, travels, screen: screenOf(scene.set) };
+  return { scene, index, start, duration, groundY, beats, tracks: [...tracks.values()], vehicles: [...vehicles.values()], shots, flights, bursts, impacts, sounds, extras: crowdOf(scene), reactions, skies, scores, banners, travels, screen: screenOf(scene.set) };
 }
 
 export function compileEpisode(episode: Episode, clips: ClipMap): CompiledEpisode {
@@ -1079,6 +1085,8 @@ export interface SceneFrame {
   split?: { set: SetSpec; weather: Weather; left: Camera; right: Camera };
   beat: CompiledBeat | null;
   caption: string | null;
+  /** The news banner that's up, and how long it has been. */
+  banner: { text: string; age: number } | null;
   /** The line being said. `words` and `at` (seconds into the line) are there for captions that follow the voice. */
   subtitle: { who: string; text: string; words?: TimedWord[]; at?: number } | null;
   flash: number;
@@ -1765,6 +1773,12 @@ export function sampleScene(sc: CompiledScene, ep: CompiledEpisode, t: number): 
       const k = clamp((at - from.start) / Math.max(0.5, from.end - from.start), 0, 1);
       cam = fitCamera(cam.x + cam.w / 2, cam.y + cam.h / 2, cam.w * (1 - 0.1 * k));
     }
+    if (shot.crash && i > 0) {
+      // Accelerating all the way in, like a lens being wrenched, then a little too far and back.
+      const k = (at - t0) / CRASH_ZOOM;
+      if (k < 1) return mixCamera(shotCamera(i - 1, t0), cam, Math.max(0, k) ** 2);
+      return k < 2 ? fitCamera(cam.x + cam.w / 2, cam.y + cam.h / 2, cam.w * (1 - 0.06 * Math.sin(Math.PI * (k - 1)))) : cam;
+    }
     const k = (at - t0) / PAN_TIME;
     return shot.pan && i > 0 && k < 1 ? mixCamera(shotCamera(i - 1, t0), cam, ease(Math.max(0, k))) : cam;
   };
@@ -1789,6 +1803,9 @@ export function sampleScene(sc: CompiledScene, ep: CompiledEpisode, t: number): 
   let caption: string | null = null;
   for (const b of sc.beats) if (b.beat.caption && t >= b.start && t < Math.max(b.next, b.start + 2.2)) caption = b.beat.caption;
 
+  const up = lastAt(sc.banners, t);
+  const banner = up && up.text.toLowerCase() !== 'none' ? { text: up.text, age: t - up.t } : null;
+
   let subtitle: SceneFrame['subtitle'] = null;
   if (beat?.beat.text && t < beat.end) subtitle = { who: ep.cast.get(beat.beat.who ?? '')?.name ?? '', text: beat.beat.text, ...(beat.words ? { words: beat.words, at: t - beat.start } : {}) };
 
@@ -1806,6 +1823,7 @@ export function sampleScene(sc: CompiledScene, ep: CompiledEpisode, t: number): 
     holes: sc.impacts.filter((i) => i.hole && t >= i.t),
     beat,
     caption,
+    banner,
     subtitle,
     flash,
     fade: 0,
@@ -1868,6 +1886,8 @@ export function locate(ep: CompiledEpisode, t: number): { scene: number; beat: n
 export interface AudioCue {
   t: number;
   kind: 'line' | 'sfx' | 'bed';
+  /** A line heard down a phone or through a TV: thin and tinny. */
+  tinny?: boolean;
   /** For a bed, what it is: "music", "ambience" or "motor". */
   beatId: string;
   sfx?: string;
@@ -1897,7 +1917,11 @@ export function audioCues(ep: CompiledEpisode, soundtrack = true): AudioCue[] {
   for (const sc of ep.scenes) {
     if (sc.scene.sting) cues.push({ t: sc.start, kind: 'sfx', beatId: sc.scene.id, sfx: 'sting' });
     for (const b of sc.beats) {
-      if (b.beat.text?.trim()) cues.push({ t: sc.start + b.start, kind: 'line', beatId: b.beat.id });
+      // Anyone on a screen, or at the far end of a phone call, sounds like it.
+      const voice = b.beat.text?.trim() ? sc.tracks.find((tr) => tr.castId === b.beat.who) : undefined;
+      const tinny = !!voice && (voice.right || !!lastAt(voice.screens, b.start)?.on);
+      if (b.beat.text?.trim()) cues.push({ t: sc.start + b.start, kind: 'line', beatId: b.beat.id, ...(tinny ? { tinny } : {}) });
+      if (b.beat.shot?.crash && !b.beat.sfx) cues.push({ t: sc.start + b.start, kind: 'sfx', beatId: b.beat.id, sfx: 'whoosh' });
       if (b.beat.sfx) cues.push({ t: sc.start + b.start, kind: 'sfx', beatId: b.beat.id, sfx: b.beat.sfx });
       if (b.beat.action === 'faint' && !b.beat.sfx) cues.push({ t: sc.start + b.start + 0.28, kind: 'sfx', beatId: b.beat.id, sfx: 'thud' });
       if (b.beat.action === 'vomit' && !b.beat.sfx) cues.push({ t: sc.start + b.start, kind: 'sfx', beatId: b.beat.id, sfx: 'vomit' });

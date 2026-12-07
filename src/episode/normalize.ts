@@ -246,6 +246,7 @@ function normalizeShot(input: unknown, cast: CastMember[]): Shot | undefined {
     ...(on?.length ? { on } : {}),
     ...(input.push === true ? { push: true } : {}),
     ...(input.pan === true ? { pan: true } : {}),
+    ...(input.crash === true && type !== 'wide' ? { crash: true } : {}),
     ...(input.follow === true && type !== 'wide' ? { follow: true } : {}),
   };
 }
@@ -355,6 +356,8 @@ const PROP_ALIASES: Record<string, string> = {
   nothing: 'none',
   empty: 'none',
   money: 'cash',
+  wad: 'cash',
+  stack: 'cash',
   dollars: 'cash',
   bills: 'cash',
   present: 'gift',
@@ -590,6 +593,8 @@ export function normalizeBeat(input: unknown, cast: CastMember[], vehicles: Vehi
   if (music) beat.music = music;
   const travel = oneOf(input.travel, TRAVEL_IDS);
   if (travel) beat.travel = travel;
+  const banner = str(input.banner, 90);
+  if (banner) beat.banner = banner;
   const duration = num(input.duration);
   if (duration !== undefined) beat.duration = clamp(duration, 0.1, 30);
   const pauseAfter = num(input.pauseAfter);
@@ -597,7 +602,7 @@ export function normalizeBeat(input: unknown, cast: CastMember[], vehicles: Vehi
   // A line needs a speaker; a beat needs to do *something*.
   if (beat.text && !beat.who) return null;
   const doesSomething =
-    beat.text || beat.moves || beat.action || beat.caption || beat.sfx || beat.effect || beat.shot || beat.duration || beat.mood || beat.reactions || beat.gesture || beat.hold || beat.give || beat.hug || beat.lookAt || beat.face || beat.becomes || beat.crowd || beat.burst || beat.drift || beat.weather || beat.music || beat.travel;
+    beat.text || beat.moves || beat.action || beat.caption || beat.sfx || beat.effect || beat.shot || beat.duration || beat.mood || beat.reactions || beat.gesture || beat.hold || beat.give || beat.hug || beat.lookAt || beat.face || beat.becomes || beat.crowd || beat.burst || beat.drift || beat.weather || beat.music || beat.travel || beat.banner;
   return doesSomething ? beat : null;
 }
 
@@ -659,6 +664,7 @@ export function normalizeScene(input: unknown, cast: CastMember[], index: number
   const music = oneOf(input.music, MUSIC_IDS);
   const ambience = oneOf(input.ambience, AMBIENCE_IDS);
   const travel = oneOf(input.travel, TRAVEL_IDS);
+  const banner = str(input.banner, 90);
   return {
     id: str(input.id, 40) ?? newId('s'),
     title: str(input.title, 80) ?? `Scene ${index + 1}`,
@@ -668,6 +674,7 @@ export function normalizeScene(input: unknown, cast: CastMember[], index: number
     ...(music && music !== 'none' ? { music } : {}),
     ...(ambience && ambience !== 'none' ? { ambience } : {}),
     ...(travel && travel !== 'none' ? { travel } : {}),
+    ...(banner && banner.toLowerCase() !== 'none' ? { banner } : {}),
     blocking: dedup,
     beats,
     ...(vehicles.length ? { vehicles } : {}),

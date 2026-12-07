@@ -216,6 +216,10 @@ export function SetPanel({ scene, cast, onScene }: Props & { cast: CastMember[] 
             ))}
           </select>
         </label>
+        <label className="span2">
+          News banner
+          <input value={scene.banner ?? ''} placeholder="A headline across the screen, e.g. ALIENS LAND IN TOWN" onChange={(e) => onScene({ ...scene, banner: e.target.value || undefined }, `banner-${scene.id}`)} />
+        </label>
         <label>
           Travelling
           <select

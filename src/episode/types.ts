@@ -91,6 +91,8 @@ export interface Shot {
   push?: boolean;
   /** Glide here from the previous shot instead of cutting. */
   pan?: boolean;
+  /** Crash zoom: slam in to this shot in a fraction of a second, with a whoosh. For punchlines and shocks. */
+  crash?: boolean;
   /** Keep the framing on them as they move. */
   follow?: boolean;
 }
@@ -206,6 +208,8 @@ export interface Beat {
   weather?: Weather;
   /** The music from this beat on; "none" stops it. The scene's own `music` is how it opens. */
   music?: MusicId;
+  /** A news banner across the screen from this beat on ("LABEL: headline", or just the headline under BREAKING NEWS); "none" takes it down. */
+  banner?: string;
   /** Start travelling from this beat on (a chase, a drive), or stop with "none". The scene's own `travel` is how it opens. */
   travel?: Travel;
   /** Seconds. Lines are timed by their audio; this is for silent beats. */
@@ -271,6 +275,8 @@ export interface Scene {
   music?: MusicId;
   /** The sound of the place, for the whole scene. */
   ambience?: AmbienceId;
+  /** A news banner across the screen as the scene opens. */
+  banner?: string;
   /** Already travelling as the scene opens: the scenery of a built outdoor set streams past. */
   travel?: Exclude<Travel, 'none'>;
   blocking: Blocking[];

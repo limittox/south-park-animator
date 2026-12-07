@@ -1,6 +1,6 @@
 import type { AudioCue } from '../episode/timeline';
 import { audioContext, toAudioBuffer, type VoicedLine } from './voices';
-import { playSfx, sfxDuration } from './sfx';
+import { playSfx, sfxDuration, tinnyLine } from './sfx';
 import { BED_GAIN, playBed } from './beds';
 
 /*
@@ -38,7 +38,7 @@ export class PlaybackEngine {
           if (cue.t + line.clip.duration <= fromT) continue;
           const src = ctx.createBufferSource();
           src.buffer = toAudioBuffer(ctx, line);
-          src.connect(bus);
+          src.connect(cue.tinny ? tinnyLine(ctx, bus) : bus);
           src.start(Math.max(this.ctxStart, when), Math.max(0, fromT - cue.t));
           this.sources.push(src);
         } else if (cue.t >= fromT && 'speechSynthesis' in window) {

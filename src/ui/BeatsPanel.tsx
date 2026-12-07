@@ -66,6 +66,11 @@ function ShotEditor({ shot, cast, onChange }: { shot?: Shot; cast: CastMember[];
             <input type="checkbox" checked={!!shot.pan} onChange={(e) => onChange({ ...shot, pan: e.target.checked || undefined })} /> pan
           </label>
           {shot.type !== 'wide' && (
+            <label className="check" title="Slam in to this shot in a fraction of a second, with a whoosh: for punchlines and shocks">
+              <input type="checkbox" checked={!!shot.crash} onChange={(e) => onChange({ ...shot, crash: e.target.checked || undefined })} /> crash zoom
+            </label>
+          )}
+          {shot.type !== 'wide' && (
             <>
               <label className="check">
                 <input type="checkbox" checked={!!shot.push} onChange={(e) => onChange({ ...shot, push: e.target.checked || undefined })} /> push in
@@ -306,6 +311,8 @@ function BeatCard(props: {
             beat.weather ? `weather: ${beat.weather}` : '',
             beat.music ? (beat.music === 'none' ? 'music stops' : `music: ${beat.music}`) : '',
             beat.travel ? (beat.travel === 'none' ? 'stops travelling' : `sets off ${beat.travel}`) : '',
+            beat.banner ? (beat.banner.toLowerCase() === 'none' ? 'banner down' : `banner: ${beat.banner}`) : '',
+            beat.shot?.crash ? 'crash zoom' : '',
             beat.also?.length ? `+${beat.also.length} together` : '',
             beat.pauseAfter ? `${beat.pauseAfter}s pause` : '',
           ])]
@@ -441,6 +448,10 @@ function BeatCard(props: {
                 </option>
               ))}
             </select>
+          </label>
+          <label className="span2">
+            News banner from here
+            <input value={beat.banner ?? ''} placeholder="ALIENS LAND IN TOWN, or LIVE: Town hall (none takes it down)" onChange={(e) => set({ banner: e.target.value || undefined }, `ban-${beat.id}`)} />
           </label>
           <label>
             Travelling from here

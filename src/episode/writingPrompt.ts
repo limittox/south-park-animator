@@ -68,7 +68,14 @@ export function scriptWritingPrompt({ crew = [], draft = '' }: PromptContext = {
 - Someone can be on a screen instead of on stage: "Tilly appears on the TV." or "Tilly shows up on the call." Several people on a screen make a video call, and "Tilly leaves the call." takes her off.
 - For a phone call, put SPLIT SCREEN on its own line under the heading, naming the other person and their place: "SPLIT SCREEN: Gus and Tilly at the bus stop." Tilly is then on the other half of the screen, at the bus stop, and both hold phones. "It starts snowing." makes it snow from that moment, and "It stops snowing." ends it. A caption reads "Three hours later." puts words on screen.
 - Scenes change with a hard cut. For something softer, put FADE OUT. or DISSOLVE TO: on its own line between two scenes.
-- Leave ordinary camera work to the app, but when a joke needs a particular shot, a stage direction can ask for it: "Close on Gus.", "Zoom in on Gus.", "The camera pans to Tilly.", "The camera follows Gus.", "The camera pulls back."
+- Leave ordinary camera work to the app, but when a joke needs a particular shot, a stage direction can ask for it: "Close on Gus.", "Zoom in on Gus.", "Crash zoom on Gus." (a sudden zoom for a punchline or a shock), "The camera pans to Tilly.", "The camera follows Gus.", "The camera pulls back."
+- A news report can have a headline across the screen: "The news banner reads \"ALIENS LAND IN TOWN\"."
+- A montage is a run of quick moments under one piece of music. Write MONTAGE on its own line (or "MONTAGE - sad music"), then one moment per line, naming the place in each, then END MONTAGE:
+MONTAGE
+- Gus counts money at the bank.
+- Tilly dances in the nightclub.
+- Gus and Tilly wave on the beach.
+END MONTAGE
 - Acting notes also set the character's face: angry, yelling, screaming, sad, crying (with tears), shocked, scared, nervous, excited, happy, sarcastic, smug, evil, scheming, deadpan, bored, sick, dreamy, in love, hysterical. A line in ALL CAPS with an exclamation mark is screamed.`,
 
     `WRITING TIPS

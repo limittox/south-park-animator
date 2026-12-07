@@ -5,7 +5,7 @@ import displayFontUrl from '@fontsource/luckiest-guy/files/luckiest-guy-latin-40
 import bodyFontUrl from '@fontsource/nunito/files/nunito-latin-900-normal.woff2?url';
 import { audioCues, FPS, sampleEpisode, type CompiledEpisode } from '../episode/timeline';
 import { FLAT_CSS } from '../character/flat';
-import { playSfx } from '../audio/sfx';
+import { playSfx, tinnyLine } from '../audio/sfx';
 import { BED_GAIN, playBed } from '../audio/beds';
 import { toAudioBuffer, type VoicedLine } from '../audio/voices';
 import { FrameSvg } from './FrameSvg';
@@ -50,7 +50,7 @@ export async function mixAudio(ep: CompiledEpisode, lines: ReadonlyMap<string, V
       if (!line) continue;
       const src = ctx.createBufferSource();
       src.buffer = toAudioBuffer(ctx, line);
-      src.connect(bus);
+      src.connect(cue.tinny ? tinnyLine(ctx, bus) : bus);
       src.start(cue.t);
     } else if (cue.sfx) playSfx(ctx, bus, cue.sfx, cue.t);
   }

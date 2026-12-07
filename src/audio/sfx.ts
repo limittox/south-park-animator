@@ -116,6 +116,25 @@ function wobble(ctx: Ctx, target: AudioParam, when: number, dur: number, rate: n
   lfo.stop(when + dur);
 }
 
+/** Where to plug a voice in so it sounds like a phone or a TV speaker: no bass, no sparkle, a bit of bite. Leads on to `dest`. */
+export function tinnyLine(ctx: Ctx, dest: AudioNode): AudioNode {
+  const low = ctx.createBiquadFilter();
+  low.type = 'highpass';
+  low.frequency.value = 520;
+  const high = ctx.createBiquadFilter();
+  high.type = 'lowpass';
+  high.frequency.value = 2700;
+  const bite = ctx.createBiquadFilter();
+  bite.type = 'peaking';
+  bite.frequency.value = 1700;
+  bite.Q.value = 1.2;
+  bite.gain.value = 5;
+  const level = ctx.createGain();
+  level.gain.value = 1;
+  low.connect(high).connect(bite).connect(level).connect(dest);
+  return low;
+}
+
 /* -------------------------------------------------------------- the effects */
 
 export function playSfx(ctx: Ctx, dest: AudioNode, id: string, when: number): void {

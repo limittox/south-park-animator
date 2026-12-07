@@ -18,7 +18,7 @@ const NAME_ONLY = /^\s*([A-Z][A-Z0-9 .'’-]{1,40}?)\s*(\(([^)]*)\))?\s*$/;
 /** Screenplay furniture that looks like a name on its own line. */
 const NOT_A_NAME = /^(FADE|CUT|SMASH CUT|MATCH CUT|DISSOLVE|SPLIT SCREEN|INTERCUT|THE END|END|INT|EXT)\b/;
 /** Labels, not people: "NOTE: ...", "CAPTION: Later that night". */
-const NOT_A_SPEAKER = /^(note|fade|cut|title|caption|super|subtitle|title card|on[- ]?screen(?: text)?|split[- ]?screen|intercut)$/i;
+const NOT_A_SPEAKER = /^(note|fade|cut|title|caption|super|subtitle|title card|breaking news|news banner|headline|chyron|montage|on[- ]?screen(?: text)?|split[- ]?screen|intercut)$/i;
 /** "Fade to black.", "The screen fades out.", "DISSOLVE TO:" say how the next scene starts. "The ghost fades away" doesn't. */
 const SCREEN_CHANGE = /^(?:(?:slow|quick)(?:ly)? )?(?:the (?:screen|scene|picture|image) (?:slowly |quickly )?)?(fades?|dissolves?)\b/i;
 /** `A caption reads "1982."`, `The sign says "Closed."` */
@@ -47,7 +47,9 @@ interface RawBeat {
   moves?: RawMove[];
   sfx?: string;
   effect?: string;
-  shot?: { type: string; on?: string[]; pan?: boolean; follow?: boolean };
+  shot?: { type: string; on?: string[]; pan?: boolean; follow?: boolean; crash?: boolean };
+  banner?: string;
+  pauseAfter?: number;
   gesture?: string;
   hold?: string;
   give?: string;
@@ -75,6 +77,9 @@ interface RawScene {
   music?: string;
   ambience?: string;
   travel?: string;
+  banner?: string;
+  hold?: number;
+  sting?: boolean;
   blocking: { who: string; x: number; depth: number; mood: MoodId; offstage?: boolean; sit?: string; lie?: string; in?: string; screen?: boolean; hold?: string }[];
   beats: RawBeat[];
   vehicles: { id: string; type: string; x: number; offstage: boolean; lane?: 'front' }[];
@@ -375,11 +380,17 @@ const PULL_BACK = cameraDoes('pulls? back|pulls? out|zooms? out');
 const ZOOM_IN = cameraDoes('zooms? in|push(?:es)? in');
 const FOLLOW = cameraDoes('follows?|tracks?');
 const PAN = cameraDoes('pans?');
+const CRASH_ZOOM = cameraDoes('(?:crash|snap|smash|whip|quick)[- ]zooms?(?: in)?|zooms? in (?:fast|hard|suddenly)');
+
+/** A news banner across the screen: `The news banner reads "ALIENS LAND".`, `Breaking news: "Aliens land".` A birthday banner is a caption. */
+const NEWS_READS = /\b(?:news banner|chyron|headline|news ticker|ticker|lower third|breaking news)\b[^"“”]{0,30}["“]([^"”]+)["”]/i;
+const NEWS_GONE = /\b(?:news banner|chyron|headline|ticker)\b[^.]*\b(?:disappears?|goes away|is gone|vanishes|comes down)\b/i;
 
 function cameraIn(text: string, subjects: string[]): RawBeat['shot'] {
   if (PULL_BACK.test(text)) return { type: 'wide', pan: true };
   if (/\bwide shot\b/i.test(text)) return { type: 'wide' };
   if (!subjects.length) return undefined;
+  if (CRASH_ZOOM.test(text)) return { type: 'close', on: subjects.slice(0, 1), crash: true };
   if (ZOOM_IN.test(text)) return { type: 'close', on: subjects.slice(0, 1), pan: true };
   if (/^close on\b|\bclose[- ]?up (?:on|of)\b/i.test(text)) return { type: 'close', on: subjects.slice(0, 1) };
   if (FOLLOW.test(text)) return { type: 'medium', on: subjects, follow: true };
@@ -442,8 +453,10 @@ function actionBeat(direction: string, known: string[], scene: RawScene, looks: 
   const written = SIGN_QUOTED.exec(direction);
   const plain = written ? direction.replace(written[0], written[2]) : direction;
   // What a caption says isn't something happening on stage.
-  const caption = captionIn(plain);
-  const line = capitalizeRoles(caption ? plain.replace(caption, '') : plain, known);
+  // A headline isn't something happening on stage either, and the names in it aren't people in the scene.
+  const headline = NEWS_READS.exec(plain)?.[1] ?? (NEWS_GONE.test(plain) ? 'none' : undefined);
+  const caption = headline ? undefined : captionIn(plain);
+  const line = capitalizeRoles(caption || headline ? plain.replace(caption ?? headline ?? '', '') : plain, known);
   // Subjects in the order the direction names them: "Dex hands the money to Priya". Names count as written, a word
   // at a time ("Stan", "STAN", "TV Anchor"): not the word "phone" for a character called Phone, and not "Stan's living room".
   const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -475,6 +488,10 @@ function actionBeat(direction: string, known: string[], scene: RawScene, looks: 
   const beat: RawBeat = vehicle ? { ...vehicle } : {};
   const who = subjects[0];
   if (caption) beat.caption = caption;
+  if (headline) {
+    if (scene.beats.length) beat.banner = headline;
+    else if (headline !== 'none') scene.banner = headline;
+  }
   if (reaction) beat.crowd = reaction;
   const drift = driftIn(text);
   if (drift) beat.drift = drift;
@@ -565,7 +582,7 @@ function actionBeat(direction: string, known: string[], scene: RawScene, looks: 
     beat.effect = 'flash';
   } else if (/\bfarts?\b/i.test(text)) beat.sfx = 'fart';
   else if (/\b(slaps?)\b/i.test(text)) beat.sfx = 'slap';
-  else if (/\b(crash(es)?|smash(es)?)\b/i.test(text)) {
+  else if (!beat.shot?.crash && /\b(crash(es)?|smash(es)?)\b/i.test(text)) {
     beat.sfx = 'crash';
     beat.effect = 'shake';
   } else if (/\bdoorbell\b/i.test(text)) beat.sfx = 'doorbell';
@@ -632,8 +649,8 @@ function actionBeat(direction: string, known: string[], scene: RawScene, looks: 
     return { ...(moves ? { moves } : {}), ...(beat.travel ? { travel: beat.travel } : {}), ...(noise ? { sfx: noise } : {}), ...(words ? { caption: words } : {}), ...(reacts ? { crowd: reacts, sfx: beat.sfx } : {}), ...(framing ? { shot: framing } : {}), ...(weather ? { weather } : {}), ...(vehicle.who ? { who: vehicle.who } : {}), ...(acting ? { who, gesture, lookAt, mood, hold: beat.hold } : {}) };
   }
   if (!beat.moves?.length) delete beat.moves;
-  if (!beat.moves && !beat.action && !beat.sfx && !beat.gesture && !beat.effect && !beat.hold && !beat.give && !beat.hug && !beat.mood && !beat.caption && !beat.shot && !beat.lookAt && !beat.face && !beat.crowd && !beat.burst && !beat.drift && !beat.becomes && !beat.weather && !beat.music && !beat.travel) return null;
-  if ((beat.hold || beat.give) && !who && !beat.also) return beat.moves || beat.action || beat.sfx || beat.gesture || beat.effect || beat.caption || beat.shot || beat.crowd || beat.burst || beat.drift || beat.face || beat.weather || beat.music || beat.travel ? { ...beat, hold: undefined, give: undefined } : null;
+  if (!beat.moves && !beat.action && !beat.sfx && !beat.gesture && !beat.effect && !beat.hold && !beat.give && !beat.hug && !beat.mood && !beat.caption && !beat.shot && !beat.lookAt && !beat.face && !beat.crowd && !beat.burst && !beat.drift && !beat.becomes && !beat.weather && !beat.music && !beat.travel && !beat.banner) return null;
+  if ((beat.hold || beat.give) && !who && !beat.also) return beat.moves || beat.action || beat.sfx || beat.gesture || beat.effect || beat.caption || beat.shot || beat.crowd || beat.burst || beat.drift || beat.face || beat.weather || beat.music || beat.travel || beat.banner ? { ...beat, hold: undefined, give: undefined } : null;
   if (who) beat.who = who;
   return beat;
 }
@@ -668,6 +685,12 @@ export function parseScript(script: string): Episode {
   };
   let scene: RawScene | null = null;
   let pendingSpeaker: { name: string; delivery?: string } | null = null;
+  /** Inside a MONTAGE block, the music running through it. */
+  let montage: string | null = null;
+  /** The last place a heading named, and where the story picks up again after a montage. */
+  let place: { heading: string; interior: boolean } | null = null;
+  let back: { heading: string; interior: boolean } | null = null;
+  const fresh = () => newScene(back?.heading ?? '', back?.interior ?? false);
 
   // Directions often name people before they speak ("Dad sits on the couch."), so learn every speaker first.
   const speakers: string[] = [];
@@ -681,7 +704,7 @@ export function parseScript(script: string): Episode {
   });
 
   const addLine = (rawName: string, delivery: string | undefined, text: string) => {
-    if (!scene) scene = newScene('', false);
+    if (!scene) scene = fresh();
     // "(O.S.)" / "(V.O.)" mark a voice from off screen; they aren't acting notes.
     const OFF = /(^|[\s,(])(o\.?s\.?|v\.?o\.?|off[- ]?screen|off)(?=$|[\s,)])/gi;
     const offscreen = /\((O\.?S\.?|V\.?O\.?|OFF)\)/i.test(rawName) || OFF.test(delivery ?? '');
@@ -713,11 +736,44 @@ export function parseScript(script: string): Episode {
       title = t[1].trim();
       continue;
     }
+    // MONTAGE … END MONTAGE: every line in between is a short scene of its own, with one piece of music running through them all.
+    const begins = /^(?:BEGIN\s+)?MONTAGE\b(.*)$/i.exec(line);
+    if (/^END(?:\s+OF)?\s+MONTAGE\b/i.test(line)) {
+      montage = null;
+      scene = null;
+      back = place;
+      continue;
+    }
+    if (begins) {
+      montage = MUSIC_WORDS.find(([re]) => re.test(begins[1]))?.[1] ?? 'upbeat';
+      pendingSpeaker = null;
+      continue;
+    }
+    const spoken = COLON_LINE.exec(line);
+    if (montage && !HEADING.test(line) && !(spoken && !NOT_A_SPEAKER.test(spoken[1]))) {
+      const moment = line.replace(/^(?:[-–—*•]|\d+[.)])\s*/, '');
+      const indoors = /\b(inside|interior|room|office|store|shop|house|kitchen|hall|school|bank|club|bar|cell)\b/i.test(moment);
+      scene = newScene(moment, indoors);
+      Object.assign(scene, { music: montage, sting: false, hold: 0.3 });
+      const known = [...new Set([...speakers, ...allNames])];
+      for (const sentence of moment.split(/(?<=[.!?])\s+(?=[A-Z])/)) {
+        const b = actionBeat(sentence, known, scene, looks);
+        if (b) scene.beats.push(b);
+      }
+      // Long enough to take in, short enough to keep moving.
+      const last = scene.beats[scene.beats.length - 1];
+      if (last) last.pauseAfter = 1.3;
+      else scene.hold = 1.8;
+      continue;
+    }
     const h = HEADING.exec(line);
     if (h && (h[1] || line.length < 80)) {
+      montage = null;
+      back = null;
       // EXT means outside, even outside a house or a town hall.
       const interior = /^INT/i.test(h[1] ?? '') || (!/^EXT/i.test(h[1] ?? '') && /\b(inside|interior|room|office|store|shop|house|kitchen|hall|school)\b/i.test(h[2] ?? ''));
-      scene = newScene((h[2] || line).trim(), interior);
+      place = { heading: (h[2] || line).trim(), interior };
+      scene = newScene(place.heading, interior);
       pendingSpeaker = null;
       continue;
     }
@@ -748,7 +804,7 @@ export function parseScript(script: string): Episode {
       return !change;
     });
     if (!sentences.length) continue;
-    if (!scene) scene = newScene('', false);
+    if (!scene) scene = fresh();
     if (!scene.description) scene.description = text;
     const known = [...new Set([...speakers, ...allNames, ...scene.people])];
     for (const sentence of sentences) {
@@ -798,7 +854,7 @@ export function parseScript(script: string): Episode {
       });
       if (b.moves && !b.moves.length) delete b.moves;
     });
-    s.beats = s.beats.filter((b) => b.text || b.moves || b.action || b.sfx || b.effect || b.gesture || b.hold || b.give || b.hug || b.mood || b.caption || b.shot || b.lookAt || b.face || b.crowd || b.burst || b.drift || b.becomes || b.weather || b.music || b.travel);
+    s.beats = s.beats.filter((b) => b.text || b.moves || b.action || b.sfx || b.effect || b.gesture || b.hold || b.give || b.hug || b.mood || b.caption || b.shot || b.lookAt || b.face || b.crowd || b.burst || b.drift || b.becomes || b.weather || b.music || b.travel || b.banner);
     // Only a built outdoor set can stream past, so a chase through one of the hand-drawn places gets a road of its own.
     if ((s.travel || s.beats.some((b) => b.travel && b.travel !== 'none')) && !(s.set.kind === 'kit' && s.set.place === 'exterior')) {
       const road = hot ? [{ type: 'palm', x: 150 }, { type: 'shop', x: 560 }, { type: 'building', x: 1130 }, { type: 'palm', x: 1480 }] : [{ type: 'pine', x: 180 }, { type: 'house', x: 620 }, { type: 'pine', x: 1010 }, { type: 'house', x: 1330 }];
