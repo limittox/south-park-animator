@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Episode } from '../episode/types';
 import { deleteEpisode, listEpisodes, saveEpisode } from '../store/episodes';
 import { newId } from '../episode/normalize';
+import { downloadBlob, safeFileName } from '../lib/download';
 import { Modal } from './Modal';
 
 interface Props {
@@ -43,6 +44,9 @@ export function EpisodesModal({ currentId, onOpen, onNew, onClose }: Props) {
                 }}
               >
                 Duplicate
+              </button>
+              <button className="btn tiny" title="Download this episode as a file, to keep or to send to someone" onClick={() => downloadBlob(new Blob([JSON.stringify(ep)], { type: 'application/json' }), `${safeFileName(ep.title)}.json`)}>
+                Save file
               </button>
               <button
                 className="btn tiny danger"
