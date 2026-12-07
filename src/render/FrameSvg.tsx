@@ -16,9 +16,9 @@ export const DISPLAY = "'Luckiest Guy', 'Arial Black', Impact, sans-serif";
 const STUDIO_COLOR = '#5aaeea';
 
 /** Background and foreground of a set. Memoized on the set object, which only changes when edited. */
-export const SetLayer = memo(function SetLayer({ set, layer }: { set: SetSpec; layer: 'back' | 'front' }) {
+export const SetLayer = memo(function SetLayer({ set, layer, scroll = 0 }: { set: SetSpec; layer: 'back' | 'front'; scroll?: number }) {
   if (set.kind === 'kit') {
-    const r = renderKitSet(set);
+    const r = renderKitSet(set, scroll);
     return <>{layer === 'back' ? r.back : r.front}</>;
   }
   const scene = getScene(set.preset);
@@ -388,7 +388,7 @@ function SceneContent({ frame, half, renderActor, sceneOverlay, screenImage }: P
   items.sort((a, b) => a.y - b.y);
   return (
     <>
-      <SetLayer set={set} layer="back" />
+      <SetLayer set={set} layer="back" scroll={right ? 0 : frame.scroll} />
       {here(frame.holes).map((h) => (
         <WallHole key={h.t} x={h.x} y={h.y} r={h.r} behind={throughTheWall(set)} seed={Math.round(h.t * 100) + 1} />
       ))}
@@ -400,7 +400,7 @@ function SceneContent({ frame, half, renderActor, sceneOverlay, screenImage }: P
       {mine(frame.bursts).map((b) => (
         <BurstShape key={b.key} b={b} />
       ))}
-      <SetLayer set={set} layer="front" />
+      <SetLayer set={set} layer="front" scroll={right ? 0 : frame.scroll} />
       <WeatherLayer weather={right ? frame.split!.weather : frame.weather} level={right ? 1 : frame.weatherLevel} t={frame.scene.start + frame.t} />
       {sceneOverlay}
     </>

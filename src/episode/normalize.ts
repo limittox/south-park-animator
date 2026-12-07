@@ -1,6 +1,6 @@
 import type { CharacterState } from '../types';
 import type { Beat, Blocking, CastMember, Crowd, Episode, Facing, Move, Scene, SetSpec, Shot, Vehicle, VehicleType, VoiceSpec } from './types';
-import { ACTION_IDS, AMBIENCE_IDS, BURST_IDS, CROWD_IDS, EFFECT_IDS, GESTURE_IDS, MOOD_IDS, MUSIC_IDS, SFX_IDS, SHOT_IDS, TRANSITION_IDS, WEATHER_IDS } from './catalog';
+import { ACTION_IDS, AMBIENCE_IDS, BURST_IDS, CROWD_IDS, EFFECT_IDS, GESTURE_IDS, MOOD_IDS, MUSIC_IDS, SFX_IDS, SHOT_IDS, TRANSITION_IDS, TRAVEL_IDS, WEATHER_IDS } from './catalog';
 import { CATEGORIES } from '../data/catalog';
 import { DEFAULT_CHARACTER, normalizeCharacter } from '../data/defaults';
 import { applyItem } from '../lib/apply';
@@ -588,6 +588,8 @@ export function normalizeBeat(input: unknown, cast: CastMember[], vehicles: Vehi
   if (weather) beat.weather = weather;
   const music = oneOf(input.music, MUSIC_IDS);
   if (music) beat.music = music;
+  const travel = oneOf(input.travel, TRAVEL_IDS);
+  if (travel) beat.travel = travel;
   const duration = num(input.duration);
   if (duration !== undefined) beat.duration = clamp(duration, 0.1, 30);
   const pauseAfter = num(input.pauseAfter);
@@ -595,7 +597,7 @@ export function normalizeBeat(input: unknown, cast: CastMember[], vehicles: Vehi
   // A line needs a speaker; a beat needs to do *something*.
   if (beat.text && !beat.who) return null;
   const doesSomething =
-    beat.text || beat.moves || beat.action || beat.caption || beat.sfx || beat.effect || beat.shot || beat.duration || beat.mood || beat.reactions || beat.gesture || beat.hold || beat.give || beat.hug || beat.lookAt || beat.face || beat.becomes || beat.crowd || beat.burst || beat.drift || beat.weather || beat.music;
+    beat.text || beat.moves || beat.action || beat.caption || beat.sfx || beat.effect || beat.shot || beat.duration || beat.mood || beat.reactions || beat.gesture || beat.hold || beat.give || beat.hug || beat.lookAt || beat.face || beat.becomes || beat.crowd || beat.burst || beat.drift || beat.weather || beat.music || beat.travel;
   return doesSomething ? beat : null;
 }
 
@@ -656,6 +658,7 @@ export function normalizeScene(input: unknown, cast: CastMember[], index: number
   const split = normalizeSplit(input.split, cast);
   const music = oneOf(input.music, MUSIC_IDS);
   const ambience = oneOf(input.ambience, AMBIENCE_IDS);
+  const travel = oneOf(input.travel, TRAVEL_IDS);
   return {
     id: str(input.id, 40) ?? newId('s'),
     title: str(input.title, 80) ?? `Scene ${index + 1}`,
@@ -664,6 +667,7 @@ export function normalizeScene(input: unknown, cast: CastMember[], index: number
     weather: oneOf(input.weather, WEATHER_IDS) ?? 'none',
     ...(music && music !== 'none' ? { music } : {}),
     ...(ambience && ambience !== 'none' ? { ambience } : {}),
+    ...(travel && travel !== 'none' ? { travel } : {}),
     blocking: dedup,
     beats,
     ...(vehicles.length ? { vehicles } : {}),

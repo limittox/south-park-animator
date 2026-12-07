@@ -208,3 +208,16 @@ describe('props stay in the scenes that use them', () => {
     expect(CAST_SYSTEM).toContain('"held" is what they carry in EVERY scene');
   });
 });
+
+describe('emergency lights', () => {
+  it('flash on a police car and an ambulance while they drive, and on nothing else', () => {
+    const lit = (type: string) => {
+      const { sc, frame } = play({ vehicles: [{ id: 'v', type, x: 800, offstage: true }], blocking: [{ who: 'Dad', in: 'v' }, { who: 'Kid', x: 300 }], beats: [{ moves: [{ who: 'v', kind: 'enter', x: 800 }] }] });
+      const { t0, t1 } = sc.vehicles[0].moves[0];
+      return Array.from({ length: 12 }, (_, i) => frame(t0 + ((t1 - t0) * (i + 0.5)) / 12).vehicles[0].lights);
+    };
+    expect(new Set(lit('police')).size).toBe(2);
+    expect(new Set(lit('ambulance')).size).toBe(2);
+    expect(lit('car').some(Boolean)).toBe(false);
+  });
+});

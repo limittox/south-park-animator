@@ -62,6 +62,7 @@ interface RawBeat {
   drift?: { item: string; style: 'blow' | 'roll' | 'fall' };
   weather?: string;
   music?: string;
+  travel?: string;
   /** What the sign they're holding says. */
   slogan?: string;
 }
@@ -73,6 +74,7 @@ interface RawScene {
   weather: string;
   music?: string;
   ambience?: string;
+  travel?: string;
   blocking: { who: string; x: number; depth: number; mood: MoodId; offstage?: boolean; sit?: string; lie?: string; in?: string; screen?: boolean; hold?: string }[];
   beats: RawBeat[];
   vehicles: { id: string; type: string; x: number; offstage: boolean; lane?: 'front' }[];
@@ -120,6 +122,11 @@ const TOGETHER = /^(?:the\s+)?[A-Z][\w.'’-]*(?:\s+[A-Z][\w.'’-]*)*(?:(?:,\s*
 const SHOOTS = /\b(?:shoots?|shooting|opens? fire|guns? down|fires? (?:at|on|a|an|the|his|her|their)\b)/i;
 const PUNCHES = /\b(?:punch(?:es)?|hits?|smacks?|slugs?|kicks?|decks?|knocks? out|beats? up|pistol-?whips?)\b/i;
 const ARRESTS = /\b(?:handcuffs?|cuffs?|arrests?)\b/i;
+/** A chase, on foot or on wheels. */
+const CHASES = /\b(?:chas(?:es?|ing)|pursu(?:es?|ing))\b/i;
+/** Going somewhere in a vehicle, rather than arriving or leaving: "speeds down the highway", "races along the coast". */
+const DRIVES = /\b(?:speeds?|races?|drives?|roars?|tears?|flees?|flies|sails?|rides?|cruises?|barrels?)\s+(?:\w+\s+)?(?:down|along|through|across|after)\b|\bon the (?:highway|freeway|open (?:sea|water))\b/i;
+const TRAVEL_ENDS = /\b(?:pulls? over|(?:comes?|screech(?:es)?|skids?|grinds?|slows?) to a (?:stop|halt)|stops? (?:running|driving|the (?:car|boat|truck|chase))|the chase (?:ends|is over)|gives? up the chase)\b/i;
 const LIES = /\b(?:lies?|lying|lays?|laying|sprawls?|sprawled|sleeps?|sleeping|naps?|napping|asleep|passed out)\b/i;
 const SNEAKS = /\b(?:sneaks?|sneaking|tiptoes?|tiptoeing|creeps?|creeping|prowls?|prowling|slinks?|slinking|skulks?|skulking)\b/i;
 const EATS = /\b(?:eats?|eating|chews?|chewing|munch(?:es|ing)?|bites? into|wolfs? down)\b/i;
@@ -395,6 +402,17 @@ function vehicleBeat(text: string, subjects: string[], group: string | null, sce
     for (const s of subjects) scene.riders.set(s, v.id);
     return { moves: [{ who: v.id, kind: 'crash', x: 800, ...(/\b(?:wall|house|building|window|door|store|shop)\b/i.test(text) ? { on: 'wall' } : {}) }], ...(subjects[0] ? { who: subjects[0] } : {}) };
   }
+  // A chase or a drive: the vehicle is already on the road with whoever's named in it, and the scenery starts going by.
+  if ((type || scene.vehicles.length) && !TRAVEL_ENDS.test(text) && (CHASES.test(text) || DRIVES.test(text))) {
+    let v = find();
+    if (!v && type) {
+      // The first one on the road is out in front; whoever comes after is chasing it.
+      v = { id: `${type}-${scene.vehicles.length + 1}`, type, x: scene.vehicles.length ? 330 : 1120, offstage: false };
+      scene.vehicles.push(v);
+    }
+    if (v && type) for (const s of subjects) scene.riders.set(s, v.id);
+    return { travel: 'right', ...(subjects[0] ? { who: subjects[0] } : {}) };
+  }
   if (type && /\b(drives? (up|in|over|by)|pulls? (up|in)|arrives?|comes?|shows? up|rolls? up|(?:flies|sails?|speeds?|roars?|swoops?|races?) (?:up|in|over|by)|lands?|docks?)\b/i.test(text)) {
     let v = find();
     if (!v || !/\bagain\b/i.test(text)) {
@@ -593,17 +611,29 @@ function actionBeat(direction: string, known: string[], scene: RawScene, looks: 
     if (scene.beats.length) beat.music = tune;
     else if (tune !== 'none') scene.music = tune;
   }
+  // Before anything has happened the scene opens on the move; after that it sets off, or stops, then and there.
+  const travel = TRAVEL_ENDS.test(text) ? 'none' : vehicle?.travel ?? (CHASES.test(text) ? 'right' : undefined);
+  // Saying it again changes nothing: a pursuer joining a chase that's already under way.
+  const heading = [...scene.beats].reverse().find((b) => b.travel)?.travel ?? scene.travel ?? 'none';
+  // A vehicle's own beat arrives saying where it's heading; whether that's news is decided here.
+  delete beat.travel;
+  if (travel && travel !== heading) {
+    // A chase on foot is always a beat, so it can be pointed the right way once everyone has a place to stand.
+    if (scene.beats.length || (!vehicle && travel !== 'none')) beat.travel = travel;
+    else if (travel !== 'none') scene.travel = travel;
+    if (!vehicle && travel !== 'none' && object) beat.lookAt ??= object;
+  }
   if (vehicle) {
     // Moving a vehicle is the point of the sentence, so only what goes along with it is kept: "jumps in the car" isn't a jump.
     const { moves, caption: words, crowd: reacts, shot: framing, gesture, lookAt, mood, weather } = beat;
     const acting = who && (gesture || lookAt || mood || beat.hold);
     // Its own noise comes with it: a helicopter's blades, sirens, tyres.
     const noise = vehicle.sfx ?? (beat.sfx === 'siren' || beat.sfx === 'screech' ? beat.sfx : undefined);
-    return { ...(moves ? { moves } : {}), ...(noise ? { sfx: noise } : {}), ...(words ? { caption: words } : {}), ...(reacts ? { crowd: reacts, sfx: beat.sfx } : {}), ...(framing ? { shot: framing } : {}), ...(weather ? { weather } : {}), ...(vehicle.who ? { who: vehicle.who } : {}), ...(acting ? { who, gesture, lookAt, mood, hold: beat.hold } : {}) };
+    return { ...(moves ? { moves } : {}), ...(beat.travel ? { travel: beat.travel } : {}), ...(noise ? { sfx: noise } : {}), ...(words ? { caption: words } : {}), ...(reacts ? { crowd: reacts, sfx: beat.sfx } : {}), ...(framing ? { shot: framing } : {}), ...(weather ? { weather } : {}), ...(vehicle.who ? { who: vehicle.who } : {}), ...(acting ? { who, gesture, lookAt, mood, hold: beat.hold } : {}) };
   }
   if (!beat.moves?.length) delete beat.moves;
-  if (!beat.moves && !beat.action && !beat.sfx && !beat.gesture && !beat.effect && !beat.hold && !beat.give && !beat.hug && !beat.mood && !beat.caption && !beat.shot && !beat.lookAt && !beat.face && !beat.crowd && !beat.burst && !beat.drift && !beat.becomes && !beat.weather && !beat.music) return null;
-  if ((beat.hold || beat.give) && !who && !beat.also) return beat.moves || beat.action || beat.sfx || beat.gesture || beat.effect || beat.caption || beat.shot || beat.crowd || beat.burst || beat.drift || beat.face || beat.weather || beat.music ? { ...beat, hold: undefined, give: undefined } : null;
+  if (!beat.moves && !beat.action && !beat.sfx && !beat.gesture && !beat.effect && !beat.hold && !beat.give && !beat.hug && !beat.mood && !beat.caption && !beat.shot && !beat.lookAt && !beat.face && !beat.crowd && !beat.burst && !beat.drift && !beat.becomes && !beat.weather && !beat.music && !beat.travel) return null;
+  if ((beat.hold || beat.give) && !who && !beat.also) return beat.moves || beat.action || beat.sfx || beat.gesture || beat.effect || beat.caption || beat.shot || beat.crowd || beat.burst || beat.drift || beat.face || beat.weather || beat.music || beat.travel ? { ...beat, hold: undefined, give: undefined } : null;
   if (who) beat.who = who;
   return beat;
 }
@@ -768,15 +798,21 @@ export function parseScript(script: string): Episode {
       });
       if (b.moves && !b.moves.length) delete b.moves;
     });
-    s.beats = s.beats.filter((b) => b.text || b.moves || b.action || b.sfx || b.effect || b.gesture || b.hold || b.give || b.hug || b.mood || b.caption || b.shot || b.lookAt || b.face || b.crowd || b.burst || b.drift || b.becomes || b.weather || b.music);
+    s.beats = s.beats.filter((b) => b.text || b.moves || b.action || b.sfx || b.effect || b.gesture || b.hold || b.give || b.hug || b.mood || b.caption || b.shot || b.lookAt || b.face || b.crowd || b.burst || b.drift || b.becomes || b.weather || b.music || b.travel);
+    // Only a built outdoor set can stream past, so a chase through one of the hand-drawn places gets a road of its own.
+    if ((s.travel || s.beats.some((b) => b.travel && b.travel !== 'none')) && !(s.set.kind === 'kit' && s.set.place === 'exterior')) {
+      const road = hot ? [{ type: 'palm', x: 150 }, { type: 'shop', x: 560 }, { type: 'building', x: 1130 }, { type: 'palm', x: 1480 }] : [{ type: 'pine', x: 180 }, { type: 'house', x: 620 }, { type: 'pine', x: 1010 }, { type: 'house', x: 1330 }];
+      s.set = { kind: 'kit', place: 'exterior', time: s.set.time ?? 'day', ground: 'road', backdrop: hot ? 'city' : 'mountains', ...(hot ? { warm: true } : {}), pieces: road };
+    }
     // The sound of the place: a crowd if there is one, what the heading says, a street somewhere hot, or wind over the snow outdoors.
     const outdoors = s.set.kind === 'kit' ? s.set.place === 'exterior' : SNOWY_PRESETS.has(s.set.preset) || s.set.preset === 'campfire';
     const warm = s.set.kind === 'kit' && !!s.set.warm;
     s.ambience = s.crowd ? 'crowd' : AMBIENCE_WORDS.find(([re]) => re.test(s.description))?.[1] ?? (outdoors ? (warm ? (s.set.kind === 'kit' && s.set.ground === 'road' ? 'city' : 'none') : 'wind') : 'none');
     // With no music asked for, the scene scores itself from the moment it turns: creeping about, a gun coming out, tears.
+    if (s.travel && !s.music && !s.beats.some((b) => b.music)) s.music = 'chase';
     if (!s.music && !s.beats.some((b) => b.music)) {
       for (const b of s.beats) {
-        const cue = b.moves?.some((m) => m.sneak) ? 'sneaky' : b.action === 'shoot' || b.gesture === 'aim' || b.hold === 'pistol' || b.hold === 'rifle' ? 'tense' : b.mood === 'cry' ? 'sad' : undefined;
+        const cue = b.travel && b.travel !== 'none' ? 'chase' : b.moves?.some((m) => m.sneak) ? 'sneaky' : b.action === 'shoot' || b.gesture === 'aim' || b.hold === 'pistol' || b.hold === 'rifle' ? 'tense' : b.mood === 'cry' ? 'sad' : undefined;
         if (!cue) continue;
         b.music = cue;
         break;
@@ -825,6 +861,12 @@ export function parseScript(script: string): Episode {
     for (const p of onScreen) s.blocking.push({ who: p, x: 800, depth: 0, mood: 'happy', screen: true });
     for (const [p, v] of s.riders) s.blocking.push({ who: p, x: 800, depth: 0, mood: 'happy', in: v });
     for (const p of s.offscreen) if (!onstage.includes(p)) s.blocking.push({ who: p, x: 800, depth: 0, mood: 'happy', offstage: true });
+    // On foot, whoever is being chased is the one out in front: they all head for the side the quarry is on.
+    for (const b of s.beats) {
+      const spot = (who?: string) => s.blocking.find((k) => k.who === who && !k.in && !k.screen)?.x;
+      const [hunter, quarry] = [spot(b.who), spot(b.lookAt)];
+      if (b.travel === 'right' && hunter !== undefined && quarry !== undefined && hunter > quarry) b.travel = 'left';
+    }
     // A little camera grammar: big emotional lines get a close-up, then cut back wide.
     let close = false;
     for (const b of s.beats) {

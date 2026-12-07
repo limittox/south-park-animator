@@ -58,6 +58,9 @@ const RECOIL = 0.2;
 const PUNCH_AT = 0.12;
 const PUNCH_TIME = 0.5;
 const CRASH_SPEED = 1700;
+/** How fast the scenery goes by when travelling with a vehicle; on foot it's a run. It gets up to speed over TRAVEL_RAMP. */
+const DRIVE_SCROLL = 1500;
+const TRAVEL_RAMP = 0.6;
 /** How far up the back wall starts, above the line the cast stand on. */
 const WALL_FOOT = 230;
 /** A transformation flickers between the two for this long. */
@@ -127,6 +130,8 @@ interface MoveSeg {
   sneak?: boolean;
   /** Walking away from the camera: how much smaller they've got by the end. */
   away?: number;
+  /** Going nowhere, this way: running or driving on the spot while the scenery streams past. */
+  dir?: number;
 }
 
 /** Sitting from `t` on (hips `h` above the feet, maybe behind a table), or standing again (null). */
@@ -267,6 +272,8 @@ export interface CompiledScene {
   skies: { t: number; weather: Weather }[];
   /** Changes of music during the scene. */
   scores: { t: number; music: MusicId }[];
+  /** When the scenery speeds up or stops: scene units a second, the sign saying which way everyone is heading. */
+  travels: { t: number; speed: number }[];
   screen: ScreenSpot;
 }
 
@@ -337,7 +344,7 @@ function placeOn(moves: MoveSeg[], x: number, y: number, visible: boolean, t: nu
       if (smooth && m.kind !== 'crash') k = ease(k);
       // Mostly up or down the floor is walking away from the camera or toward it.
       const up = Math.abs(m.y1 - m.y0) > Math.abs(m.x1 - m.x0) ? Math.sign(m.y1 - m.y0) : 0;
-      return { x: m.x0 + (m.x1 - m.x0) * k, y: m.y0 + (m.y1 - m.y0) * k, visible: true, moving: true, dir: Math.sign(m.x1 - m.x0) || dir || 1, moveT: t - m.t0, run: m.run, sneak: !!m.sneak, up, away: (m.away ?? 0) * k };
+      return { x: m.x0 + (m.x1 - m.x0) * k, y: m.y0 + (m.y1 - m.y0) * k, visible: true, moving: true, dir: Math.sign(m.x1 - m.x0) || m.dir || dir || 1, moveT: t - m.t0, run: m.run, sneak: !!m.sneak, up, away: (m.away ?? 0) * k };
     }
     x = m.x1;
     y = m.y1;
@@ -781,6 +788,10 @@ export function compileScene(scene: Scene, index: number, start: number, cast: M
   const reactions: CompiledScene['reactions'] = [];
   const skies: CompiledScene['skies'] = [];
   const scores: CompiledScene['scores'] = [];
+  // Only a built outdoor set can stream past. With a vehicle about it goes by at driving speed.
+  const canTravel = scene.set.kind === 'kit' && scene.set.place === 'exterior';
+  const cruise = scene.vehicles?.length ? DRIVE_SCROLL : RUN_SPEED;
+  const travels: CompiledScene['travels'] = canTravel && scene.travel ? [{ t: 0, speed: scene.travel === 'left' ? -cruise : cruise }] : [];
   const beats: CompiledBeat[] = [];
   const shots: CompiledScene['shots'] = [{ t: 0, shot: { type: 'wide' } }];
   let t = nextPose(Math.max(0, scene.hold));
@@ -879,6 +890,7 @@ export function compileScene(scene: Scene, index: number, start: number, cast: M
     for (const [id, mood] of Object.entries(beat.reactions ?? {})) tracks.get(id)?.moods.push({ t, mood });
     if (beat.weather) skies.push({ t, weather: beat.weather });
     if (beat.music) scores.push({ t, music: beat.music });
+    if (beat.travel && canTravel) travels.push({ t, speed: beat.travel === 'none' ? 0 : beat.travel === 'left' ? -cruise : cruise });
     if (beat.crowd) reactions.push({ t0: t, t1: Math.max(end, t + REACTION_TIME), kind: beat.crowd });
     if (beat.burst) {
       const { kind, at = beat.who, x, stay } = beat.burst;
@@ -900,6 +912,28 @@ export function compileScene(scene: Scene, index: number, start: number, cast: M
   });
   const duration = nextPose(Math.max(t, ...[...vbusy.values()].map((b) => b + 0.3)) + 0.5);
 
+  // Travelling, nobody gets anywhere: between their own moves, everyone on foot runs on the spot and every vehicle drives in place.
+  const going = travels.map((c, i) => ({ t0: c.t, t1: travels[i + 1]?.t ?? duration, dir: Math.sign(c.speed) })).filter((s) => s.dir && s.t1 > s.t0);
+  const onTheSpot = (moves: MoveSeg[], busy: { t0: number; t1: number }[], x: number, y: number, visible: boolean, run: boolean, able: (t: number) => boolean) => {
+    const extra: MoveSeg[] = [];
+    for (const s of going) {
+      let from = s.t0;
+      for (const b of [...busy.filter((b) => b.t1 > s.t0 && b.t0 < s.t1).sort((a, b) => a.t0 - b.t0), { t0: s.t1, t1: s.t1 }]) {
+        const here = placeOn(moves, x, y, visible, from + 1e-3);
+        if (b.t0 - from > 0.05 && here.visible && able(from)) extra.push({ t0: from, t1: b.t0, x0: here.x, x1: here.x, y0: here.y, y1: here.y, kind: 'walk', run, dir: s.dir });
+        from = Math.max(from, b.t1);
+      }
+    }
+    moves.push(...extra);
+    moves.sort((a, b) => a.t0 - b.t0);
+  };
+  if (going.length) {
+    for (const vt of vehicles.values()) onTheSpot(vt.moves, vt.moves, vt.vehicle.x, vt.y, !vt.vehicle.offstage, false, () => true);
+    // Not the far end of a phone call, anyone on a screen, or anyone sitting or lying down.
+    for (const tr of tracks.values())
+      if (!tr.right) onTheSpot(tr.moves, [...tr.moves, ...tr.rides], tr.startX, tr.startY, tr.startVisible, true, (at) => !lastAt(tr.screens, at)?.on && !(lastAt(tr.postures, at) ?? { seat: tr.startSeat }).seat);
+  }
+
   for (const tr of tracks.values()) {
     tr.holds.sort((a, b) => a.t - b.t);
     tr.faces.sort((a, b) => a.t - b.t);
@@ -912,7 +946,7 @@ export function compileScene(scene: Scene, index: number, start: number, cast: M
     }
   }
 
-  return { scene, index, start, duration, groundY, beats, tracks: [...tracks.values()], vehicles: [...vehicles.values()], shots, flights, bursts, impacts, sounds, extras: crowdOf(scene), reactions, skies, scores, screen: screenOf(scene.set) };
+  return { scene, index, start, duration, groundY, beats, tracks: [...tracks.values()], vehicles: [...vehicles.values()], shots, flights, bursts, impacts, sounds, extras: crowdOf(scene), reactions, skies, scores, travels, screen: screenOf(scene.set) };
 }
 
 export function compileEpisode(episode: Episode, clips: ClipMap): CompiledEpisode {
@@ -1055,6 +1089,8 @@ export interface SceneFrame {
   weather: Weather;
   /** How much of it there is, 0..1, while it builds up or dies away. */
   weatherLevel: number;
+  /** How far the scenery has streamed past, for a scene that's travelling. */
+  scroll: number;
 }
 
 export interface TitleFrame {
@@ -1302,6 +1338,20 @@ export function verticalCamera(f: SceneFrame): Camera {
   return { x: clamp(cx - w / 2, 0, SCENE_W - w), y: clamp(cam.y + cam.h / 2 - h / 2, 0, SCENE_H - h), w, h };
 }
 
+/** How far the scenery has streamed past by `t`, in scene units: it eases up to each new speed, except when the scene opens already on the move. */
+export function scrollAt(sc: Pick<CompiledScene, 'travels'>, t: number): number {
+  let off = 0;
+  let before = 0;
+  sc.travels.forEach((c, i) => {
+    const x = Math.min(t, sc.travels[i + 1]?.t ?? Infinity) - c.t;
+    if (x <= 0) return;
+    const ramp = c.t > 0 ? Math.min(x, TRAVEL_RAMP) : 0;
+    off += before * ramp + ((c.speed - before) * ramp * ramp) / (2 * TRAVEL_RAMP) + c.speed * (x - ramp);
+    before = c.speed;
+  });
+  return off;
+}
+
 /** Blend a pose in and out over GESTURE_BLEND, cut-out quick. */
 function blendIn(g: ReturnType<typeof getGeo>, target: ArmsPose, t: number, t0: number, t1: number): ArmsPose {
   const kin = Math.min(1, (t - t0) / GESTURE_BLEND);
@@ -1329,7 +1379,8 @@ function sampleVehicles(sc: CompiledScene, t: number): VehicleFrame[] {
       flip,
       // A paper car judders along rather than gliding; a boat bobs; a helicopter flies between stops.
       bounce: def.fly ? -aloft * (def.fly + Math.sin(t * 2.2) * 8) : def.floats ? Math.sin(t * 2.4) * 5 : p.moving ? -Math.round(Math.abs(Math.sin(p.moveT * 13))) * 3 : 0,
-      spin: (((flip ? -p.x : p.x) / def.wheelR) * 180) / Math.PI,
+      // Wheels turn for the ground that's gone by under them, whether the vehicle moved or the road did.
+      spin: ((((flip ? -1 : 1) * (p.x + scrollAt(sc, t))) / def.wheelR) * 180) / Math.PI,
       lights: def.fly ? aloft > 0 && Math.floor(t * 12) % 2 === 0 : !!(def.flash || def.floats) && p.moving && Math.floor(p.moveT * 4) % 2 === 0,
     });
   }
@@ -1759,6 +1810,7 @@ export function sampleScene(sc: CompiledScene, ep: CompiledEpisode, t: number): 
     flash,
     fade: 0,
     ...skyAt(sc, t),
+    scroll: scrollAt(sc, t),
     ...(split ? { split: { set: split.set, weather: split.weather ?? 'none', left: panelCamera(actors.filter((a) => !a.right)), right: panelCamera(actors.filter((a) => a.right)) } } : {}),
   };
 }
@@ -1864,7 +1916,7 @@ export function audioCues(ep: CompiledEpisode, soundtrack = true): AudioCue[] {
     // A footstep on every hop of a walk or a run. Creeping about makes no sound.
     for (const tr of sc.tracks)
       for (const m of tr.moves) {
-        if (m.sneak || (m.x0 === m.x1 && m.y0 === m.y1)) continue;
+        if (m.sneak || (m.x0 === m.x1 && m.y0 === m.y1 && !m.dir)) continue;
         const period = m.run ? RUN_HOP : HOP_PERIOD;
         for (let t = m.t0 + period; t <= m.t1 + 1e-6; t += period) cues.push({ t: sc.start + t, kind: 'sfx', beatId: tr.castId, sfx: 'step' });
       }

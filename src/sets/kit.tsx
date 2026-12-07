@@ -3036,8 +3036,22 @@ function placed(p: ResolvedPiece, children: ReactNode, key: string): ReactNode {
 
 const ORDER = { sky: 0, wall: 1, floor: 2, ground: 2 } as const;
 
-/** Background (behind the cast) and foreground (in front of it) for a kit set. */
-export function renderKitSet(set: KitSet): { back: ReactNode; front: ReactNode } {
+/** Draws something twice, a set's width apart, shifted by how far the scenery has gone by: it comes round again as it leaves. */
+function streaming(node: ReactNode, shift: number): ReactNode {
+  const off = ((shift % SCENE_W) + SCENE_W) % SCENE_W;
+  return (
+    <>
+      <g transform={`translate(${(-off).toFixed(1)} 0)`}>{node}</g>
+      <g transform={`translate(${(SCENE_W - off).toFixed(1)} 0)`}>{node}</g>
+    </>
+  );
+}
+
+/**
+ * Background (behind the cast) and foreground (in front of it) for a kit set. An outdoor set that has `scroll` is travelling:
+ * the ground and everything on it stream past, the far-off backdrop goes by slowly, and the sky stays where it is.
+ */
+export function renderKitSet(set: KitSet, scroll = 0): { back: ReactNode; front: ReactNode } {
   const ctx: KitCtx = { time: set.time, set };
   const items = set.pieces
     .map((p) => {
@@ -3071,6 +3085,36 @@ export function renderKitSet(set: KitSet): { back: ReactNode; front: ReactNode }
   }
 
   const tint = TINT[set.time] ? `url(#kit-tint-${set.time})` : undefined;
+  if (scroll) {
+    const sky = backItems.filter((i) => i.def.anchor === 'sky');
+    const near = backItems.filter((i) => i.def.anchor !== 'sky');
+    return {
+      back: (
+        <g className="sp-scene">
+          {tintDef(set.time)}
+          {skyLayer(set)}
+          <g filter={tint}>
+            {streaming(backdropLayer(set), scroll * 0.3)}
+            {streaming(groundLayer(set), scroll)}
+          </g>
+          {streaming(backdropLights(set), scroll * 0.3)}
+          <g filter={tint}>
+            {draw(sky)}
+            {streaming(draw(near), scroll)}
+          </g>
+          {lights(sky)}
+          {streaming(lights(near), scroll)}
+        </g>
+      ),
+      front: frontItems.length ? (
+        <g className="sp-scene">
+          {tintDef(set.time)}
+          <g filter={tint}>{streaming(draw(frontItems), scroll)}</g>
+          {streaming(lights(frontItems), scroll)}
+        </g>
+      ) : null,
+    };
+  }
   return {
     back: (
       <g className="sp-scene">

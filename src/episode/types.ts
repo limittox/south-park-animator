@@ -141,6 +141,9 @@ export type SfxId =
 
 export type ScreenEffect = 'shake' | 'flash';
 
+/** Travelling: the scenery streams past while everyone drives or runs on the spot. The way they're heading, or "none" to stop. */
+export type Travel = 'none' | 'right' | 'left';
+
 /** Music that loops under a scene. */
 export type MusicId = 'none' | 'upbeat' | 'tense' | 'sneaky' | 'chase' | 'sad';
 
@@ -203,6 +206,8 @@ export interface Beat {
   weather?: Weather;
   /** The music from this beat on; "none" stops it. The scene's own `music` is how it opens. */
   music?: MusicId;
+  /** Start travelling from this beat on (a chase, a drive), or stop with "none". The scene's own `travel` is how it opens. */
+  travel?: Travel;
   /** Seconds. Lines are timed by their audio; this is for silent beats. */
   duration?: number;
   /** Extra silence after the beat, in seconds. */
@@ -266,6 +271,8 @@ export interface Scene {
   music?: MusicId;
   /** The sound of the place, for the whole scene. */
   ambience?: AmbienceId;
+  /** Already travelling as the scene opens: the scenery of a built outdoor set streams past. */
+  travel?: Exclude<Travel, 'none'>;
   blocking: Blocking[];
   beats: Beat[];
   vehicles?: Vehicle[];

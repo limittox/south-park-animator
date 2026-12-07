@@ -166,6 +166,7 @@ Scene = {
   "weather": one of ${WEATHER_LIST.map((w) => w.id).join(', ')},
   "ambience": the sound of the place, one of ${AMBIENCE_LIST.map((w) => w.id).join(', ')},
   "music": music playing as the scene opens, one of ${MUSIC_LIST.map((w) => w.id).join(', ')}; leave out for none,
+  "travel": "right" or "left" when the scene opens already on the move (a chase, a drive); leave out otherwise,
   "blocking": [ { "who": "name", "x": 560, "depth": 0, "mood": "happy", "offstage": false, "flip": false, "sit": "couch", "lie": "bed", "in": "car", "hold": "phone", "screen": true, "face": "away" } ],  // sit / lie / in / hold / screen / face only when needed
   "vehicles": [ { "id": "car", "type": "${VEHICLES.map((v) => v.id).join('|')}", "x": 800, "color": "#hex", "offstage": true, "lane": "back|front" } ],  // only if a vehicle appears
   "beats": [ Beat ],
@@ -200,6 +201,7 @@ Beat = {
   "caption": "on-screen text for time jumps or signs",
   "weather": "the weather from this beat on, for snow that starts or stops during the scene",
   "music": "the music from this beat on; \"none\" stops it",
+  "travel": "right" or "left" to set off from this beat on, "none" to stop,
   "duration": seconds (silent beats only), "pauseAfter": seconds of silence after the beat
 }
 Leave out any field you don't need. Silent beats (no text) are for actions, entrances, reactions and pauses.
@@ -249,6 +251,7 @@ STAGE BUSINESS
 - Phone calls: "split" divides the picture down the middle: "who" are in the second set on the right, everyone else in the scene's own set on the left. Give the two speakers phones.
 - Crashes: a "crash" move slams a vehicle in to x with a crash, a shake, flying debris and smoke. "on": "wall" also tears a hole in the back of the set.
 - Guns and fights: the "shoot" action turns "who" side on to "lookAt", raises their gun and fires, with a muzzle flash and a gunshot of its own; they pull a pistol if they hold no gun, so set "hold": "rifle" for a rifle. Follow it with a beat where the victim does "faint". The "aim" gesture holds a gun on "lookAt" without firing, for stand-offs and hold-ups, and lasts the beat. The "punch" action runs "who" up to "lookAt" and hits them. "armsUp" is hands up; the "cuffed" gesture is wrists together under arrest, and lasts the beat.
+- Chases and journeys: "travel" makes the scenery stream past while nobody gets anywhere: vehicles drive on the spot with their wheels turning, and anyone on foot runs on the spot, all facing the way they are heading. It only works on a kit set with "place": "exterior": use "ground": "road" for cars and "water" for boats, and never a preset. Put the vehicles on stage from the start (not "offstage"), with the one being chased out in front (x about 1120 heading right) and the pursuer behind it (x about 330), and give everyone riding a blocking "in". A "walk" move on a vehicle during the chase closes or opens the gap. Pair it with "music": "chase", and stop both with "none" when they pull over or the chase ends. Bystanders would run too, so keep them out of a travelling scene.
 - Smoke and fire: "burst" puts smoke, fire or an explosion on someone or something, or at x. Pair an explosion with "sfx": "explosion" and "effect": "flash".
 - A character's "look" takes "signText" for the words on their protest sign, and "sidekick" for a pet that goes everywhere with them.
 - Things on their own: "drift" sends a prop across the stage with nobody holding it, like litter on the wind.

@@ -1,4 +1,4 @@
-import type { ActionId, AmbienceId, BurstId, CrowdReaction, Facing, GestureId, MoodId, MusicId, ScreenEffect, SfxId, ShotType, Transition, Weather } from './types';
+import type { ActionId, AmbienceId, BurstId, CrowdReaction, Facing, GestureId, MoodId, MusicId, ScreenEffect, SfxId, ShotType, Transition, Travel, Weather } from './types';
 
 /** The animation vocabulary: shown in the editor and handed to the LLM, so every entry says what it looks like. */
 export interface VocabEntry<T extends string> {
@@ -140,6 +140,12 @@ export const TRANSITION_LIST: VocabEntry<Transition>[] = [
   { id: 'dissolve', label: 'Dissolve', desc: 'the last scene melts into this one (time passing, flashbacks, daydreams)' },
 ];
 
+export const TRAVEL_LIST: VocabEntry<Travel>[] = [
+  { id: 'none', label: 'Staying put', desc: 'the scenery stands still (the usual), or stops' },
+  { id: 'right', label: 'Heading right', desc: 'the scenery streams past to the left: vehicles drive on the spot and anyone on foot runs' },
+  { id: 'left', label: 'Heading left', desc: 'the same, the other way' },
+];
+
 export const WEATHER_LIST: VocabEntry<Weather>[] = [
   { id: 'none', label: 'Clear', desc: 'nothing falling' },
   { id: 'snow', label: 'Snow', desc: 'gentle snowfall (the town\'s default outdoors)' },
@@ -156,6 +162,7 @@ export const SHOT_IDS = SHOT_LIST.map((m) => m.id);
 export const SFX_IDS = SFX_LIST.map((m) => m.id);
 export const EFFECT_IDS = EFFECT_LIST.map((m) => m.id);
 export const MUSIC_IDS = MUSIC_LIST.map((m) => m.id);
+export const TRAVEL_IDS = TRAVEL_LIST.map((m) => m.id);
 export const AMBIENCE_IDS = AMBIENCE_LIST.map((m) => m.id);
 export const TRANSITION_IDS = TRANSITION_LIST.map((m) => m.id);
 export const FACE_IDS = FACE_LIST.map((m) => m.id);

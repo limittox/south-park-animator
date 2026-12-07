@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { Beat, CastMember, Episode, Move, Scene, Shot } from '../episode/types';
-import { ACTION_LIST, BURST_LIST, CROWD_LIST, EFFECT_LIST, GESTURE_LIST, MOOD_LIST, MUSIC_LIST, SFX_LIST, SHOT_LIST, WEATHER_LIST } from '../episode/catalog';
+import { ACTION_LIST, BURST_LIST, CROWD_LIST, EFFECT_LIST, GESTURE_LIST, MOOD_LIST, MUSIC_LIST, SFX_LIST, SHOT_LIST, TRAVEL_LIST, WEATHER_LIST } from '../episode/catalog';
 import { insertBeat, moveBeat, removeBeat, updateBeat } from '../episode/edit';
 import { seatsOf } from '../episode/seats';
 import { FaceSelect } from './FaceSelect';
@@ -305,6 +305,7 @@ function BeatCard(props: {
             beat.drift ? `${beat.drift.item} goes by` : '',
             beat.weather ? `weather: ${beat.weather}` : '',
             beat.music ? (beat.music === 'none' ? 'music stops' : `music: ${beat.music}`) : '',
+            beat.travel ? (beat.travel === 'none' ? 'stops travelling' : `sets off ${beat.travel}`) : '',
             beat.also?.length ? `+${beat.also.length} together` : '',
             beat.pauseAfter ? `${beat.pauseAfter}s pause` : '',
           ])]
@@ -435,6 +436,17 @@ function BeatCard(props: {
             <select value={beat.music ?? ''} onChange={(e) => set({ music: (e.target.value || undefined) as Beat['music'] })} title="Starts this music at this beat, or No music stops it">
               <option value="">—</option>
               {MUSIC_LIST.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Travelling from here
+            <select value={beat.travel ?? ''} onChange={(e) => set({ travel: (e.target.value || undefined) as Beat['travel'] })} title="Starts the scenery streaming past (a chase, a drive), or Staying put stops it. Needs an outdoor set built from the paper kit.">
+              <option value="">—</option>
+              {TRAVEL_LIST.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.label}
                 </option>

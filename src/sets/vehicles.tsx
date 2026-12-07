@@ -286,6 +286,7 @@ export const VEHICLES: VehicleDef[] = [
     door: 40,
     cabin: CAR_CABIN,
     glass: '#bfe6ff',
+    flash: true,
     body: (color, { flip, lights }) => carBody(color, flip, true, lights),
   },
   {

@@ -1,7 +1,7 @@
 import { memo, useRef, useState } from 'react';
 import type { AmbienceId, CastMember, Crowd, KitPiece, KitSet, MusicId, Scene, TimeOfDay, Transition, Vehicle, VehicleType, Weather } from '../episode/types';
 import { getVehicleDef, VEHICLES } from '../sets/vehicles';
-import { AMBIENCE_LIST, MUSIC_LIST, TRANSITION_LIST, WEATHER_LIST } from '../episode/catalog';
+import { AMBIENCE_LIST, MUSIC_LIST, TRANSITION_LIST, TRAVEL_LIST, WEATHER_LIST } from '../episode/catalog';
 import { SCENES } from '../scenes/backgrounds';
 import { BACKDROPS, defaultKitSet, getPieceDef, GROUNDS, KIT_PIECES } from '../sets/kit';
 import { newId } from '../episode/normalize';
@@ -210,6 +210,21 @@ export function SetPanel({ scene, cast, onScene }: Props & { cast: CastMember[] 
           Background sound
           <select value={scene.ambience ?? 'none'} onChange={(e) => onScene({ ...scene, ambience: e.target.value === 'none' ? undefined : (e.target.value as AmbienceId) })}>
             {AMBIENCE_LIST.map((m) => (
+              <option key={m.id} value={m.id} title={m.desc}>
+                {m.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Travelling
+          <select
+            value={scene.travel ?? 'none'}
+            disabled={!(scene.set.kind === 'kit' && scene.set.place === 'exterior')}
+            onChange={(e) => onScene({ ...scene, travel: e.target.value === 'none' ? undefined : (e.target.value as 'left' | 'right') })}
+            title="For chases and drives: the scenery streams past while vehicles drive and people run on the spot. Needs an outdoor set built from the paper kit."
+          >
+            {TRAVEL_LIST.map((m) => (
               <option key={m.id} value={m.id} title={m.desc}>
                 {m.label}
               </option>
