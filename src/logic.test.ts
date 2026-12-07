@@ -957,6 +957,25 @@ describe('camera moves', () => {
     expect(title).toContain('viewBox="0 0 900 1600"');
   });
 
+  it('keeps someone lying on the floor in the picture, and points a phone at their head rather than their feet', () => {
+    const ep = normalizeEpisode(
+      { cast: [{ name: 'A', look: { body: 'buff' } }, { name: 'B' }], scenes: [{ blocking: [{ who: 'A', x: 542, lie: 'floor' }, { who: 'B', x: 800 }], beats: [{ who: 'A', gesture: 'eat', duration: 1.3 }] }] },
+      '',
+    );
+    ep.titleCard = false;
+    const c = compileEpisode(ep, new Map());
+    const f = sampleEpisode(c, c.scenes[0].start + c.scenes[0].beats[0].start + 0.6) as SceneFrame;
+    const a = f.actors.find((x) => x.castId === 'a')!;
+    const g = getGeo(a.c.body, a.c.headShape);
+    expect(a.rotate).toBe(-90);
+    // Flat on their back, the head is as far below the feet line as it is wide.
+    expect(a.y + g.headRx * a.scale).toBeLessThanOrEqual(1000);
+    const head = a.x - (480 - g.headCy) * a.scale;
+    const v = verticalCamera(f);
+    expect(head - g.headRy * a.scale).toBeGreaterThan(v.x);
+    expect(head).toBeLessThan(v.x + v.w / 2);
+  });
+
   it('follows someone across the stage and cuts back to wide once they have left', () => {
     const ep = normalizeEpisode(
       {

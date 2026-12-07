@@ -1341,8 +1341,10 @@ export function verticalCamera(f: SceneFrame): Camera {
   const w = (h * VFRAME_W) / VFRAME_H;
   let cx = cam.x + cam.w / 2;
   const close = lastAt(f.scene.shots, f.t)?.shot.type === 'close';
-  const who = f.actors.find((a) => a.castId === f.beat?.beat.who && !a.tile && a.x >= cam.x && a.x <= cam.x + cam.w);
-  if (!close && who && Math.abs(who.x - cx) > w * 0.3) cx = who.x;
+  const who = f.actors.find((a) => a.castId === f.beat?.beat.who && !a.tile);
+  // Their feet, or most of the way to the head of anyone lying down: a body on the floor is longer than the frame is wide.
+  const at = who && who.x + (who.rotate < -10 ? 0.7 * (GROUND_Y - getGeo(who.c.body, who.c.headShape).headCy) * who.scale * Math.sin((who.rotate * Math.PI) / 180) : 0);
+  if (!close && at !== undefined && at >= cam.x && at <= cam.x + cam.w && Math.abs(at - cx) > w * 0.3) cx = at;
   return { x: clamp(cx - w / 2, 0, SCENE_W - w), y: clamp(cam.y + cam.h / 2 - h / 2, 0, SCENE_H - h), w, h };
 }
 
@@ -1630,6 +1632,9 @@ function sampleActors(sc: CompiledScene, ep: CompiledEpisode, t: number, vehicle
       x += (sit.lie * (GROUND_Y - g0.headCy + g0.headRy) * scale) / 2;
       if (sit.h) y -= sit.lie * (sit.h + g0.hip * 0.8 * scale);
     }
+    // Flat on the floor in the front row, half of them would be below the bottom of the picture: up just far enough to fit.
+    const flat = sit.h ? 0 : Math.max(sit.lie, -act.rotate / 90);
+    if (flat > 0.2) y -= flat * Math.max(0, y + g0.headRx * 1.25 * scale - SCENE_H);
     // On a screen: head and shoulders filling the tile, with the rest of them below its edge.
     if (tile) {
       scale = tile.h / (g0.headRy * 3.3);
