@@ -36,6 +36,8 @@ export interface VehicleDef {
   floats?: boolean;
   /** Flies this high while it travels, and lands where it stops. */
   fly?: number;
+  /** How fast its engine loop plays: slower for something big, faster for an outboard motor. 1 if left out. */
+  pitch?: number;
   /** `lights` blinks: emergency lights, a boat's spray, a helicopter's rotor. */
   body(color: string, opts: { flip: boolean; lights: boolean }): ReactNode;
 }
@@ -299,6 +301,7 @@ export const VEHICLES: VehicleDef[] = [
     door: 420,
     cabin: BUS_CABIN,
     glass: '#bfe6ff',
+    pitch: 0.72,
     body: (color, { flip }) => busBody(color, flip),
   },
   {
@@ -315,6 +318,7 @@ export const VEHICLES: VehicleDef[] = [
     cabin: VAN_CABIN,
     glass: '#bfe6ff',
     flash: true,
+    pitch: 0.9,
     body: (color, { flip, lights }) => vanBody(color, flip, true, lights),
   },
   {
@@ -330,6 +334,7 @@ export const VEHICLES: VehicleDef[] = [
     door: 220,
     cabin: VAN_CABIN,
     glass: '#bfe6ff',
+    pitch: 0.8,
     body: (color, { flip }) => vanBody(color, flip, false, false),
   },
   {
@@ -346,6 +351,7 @@ export const VEHICLES: VehicleDef[] = [
     cabin: BOAT_DECK,
     glass: 'none',
     floats: true,
+    pitch: 1.45,
     body: (color, { lights }) => boatBody(color, lights),
   },
   {

@@ -136,9 +136,16 @@ export type SfxId =
   | 'siren'
   | 'screech'
   | 'helicopter'
-  | 'alarm';
+  | 'alarm'
+  | 'door';
 
 export type ScreenEffect = 'shake' | 'flash';
+
+/** Music that loops under a scene. */
+export type MusicId = 'none' | 'upbeat' | 'tense' | 'sneaky' | 'chase' | 'sad';
+
+/** The sound of a place, looping under a scene. */
+export type AmbienceId = 'none' | 'wind' | 'waves' | 'city' | 'crowd' | 'club';
 
 export type BurstId = 'smoke' | 'fire' | 'explosion' | 'poof' | 'debris' | 'muzzle';
 
@@ -194,6 +201,8 @@ export interface Beat {
   caption?: string;
   /** The weather from this beat on: it builds up, or "none" dies away. The scene's own `weather` is how it opens. */
   weather?: Weather;
+  /** The music from this beat on; "none" stops it. The scene's own `music` is how it opens. */
+  music?: MusicId;
   /** Seconds. Lines are timed by their audio; this is for silent beats. */
   duration?: number;
   /** Extra silence after the beat, in seconds. */
@@ -253,6 +262,10 @@ export interface Scene {
   description: string;
   set: SetSpec;
   weather: Weather;
+  /** Music playing as the scene opens. It carries on from the last scene if that had the same. */
+  music?: MusicId;
+  /** The sound of the place, for the whole scene. */
+  ambience?: AmbienceId;
   blocking: Blocking[];
   beats: Beat[];
   vehicles?: Vehicle[];

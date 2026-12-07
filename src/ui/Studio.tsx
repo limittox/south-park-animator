@@ -212,6 +212,7 @@ export function Studio({ editor, settings, bank, onOpenSettings }: Props) {
           compiled={compiled}
           lines={bank.lines}
           subtitles={settings.subtitles}
+          soundtrack={settings.soundtrack}
           vertical={settings.vertical}
           editing={tab === 'set' ? 'set' : 'actors'}
           selectedActor={selectedActor}
@@ -227,6 +228,9 @@ export function Studio({ editor, settings, bank, onOpenSettings }: Props) {
               </button>
               <button className="chip" aria-pressed={settings.subtitles} onClick={() => updateSettings({ subtitles: !settings.subtitles })} title="Subtitles">
                 CC
+              </button>
+              <button className="chip" aria-pressed={settings.soundtrack} onClick={() => updateSettings({ soundtrack: !settings.soundtrack })} title="Music and ambience, in the player and in exported videos">
+                ♪ Music
               </button>
               <button className="chip" aria-pressed={settings.vertical} onClick={() => updateSettings({ vertical: !settings.vertical })} title="Vertical video for TikTok, Reels and Shorts">
                 9:16

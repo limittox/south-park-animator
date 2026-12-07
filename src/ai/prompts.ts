@@ -4,7 +4,8 @@ import { SCENES } from '../scenes/backgrounds';
 import { kitCatalogForPrompt } from '../sets/kit';
 import { vehicleCatalogForPrompt } from '../sets/vehicles';
 import { HELD, SIDEKICKS } from '../character/parts/held';
-import { ACTION_LIST, BURST_LIST, CROWD_LIST, EFFECT_LIST, GESTURE_LIST, MOOD_LIST, SFX_LIST, SHOT_LIST, TRANSITION_LIST, WEATHER_LIST, type VocabEntry } from '../episode/catalog';
+import { ACTION_LIST, AMBIENCE_LIST, BURST_LIST, CROWD_LIST, EFFECT_LIST, GESTURE_LIST, MOOD_LIST, MUSIC_LIST, SFX_LIST, SHOT_LIST, TRANSITION_LIST, WEATHER_LIST, type VocabEntry } from '../episode/catalog';
+import { VEHICLES } from '../sets/vehicles';
 import type { CategoryId } from '../types';
 
 /* ------------------------------------------------------------------ reference blocks */
@@ -163,8 +164,10 @@ Scene = {
   "title": "short name", "description": "what happens",
   "set": SetSpec,
   "weather": one of ${WEATHER_LIST.map((w) => w.id).join(', ')},
+  "ambience": the sound of the place, one of ${AMBIENCE_LIST.map((w) => w.id).join(', ')},
+  "music": music playing as the scene opens, one of ${MUSIC_LIST.map((w) => w.id).join(', ')}; leave out for none,
   "blocking": [ { "who": "name", "x": 560, "depth": 0, "mood": "happy", "offstage": false, "flip": false, "sit": "couch", "lie": "bed", "in": "car", "hold": "phone", "screen": true, "face": "away" } ],  // sit / lie / in / hold / screen / face only when needed
-  "vehicles": [ { "id": "car", "type": "car|police|bus", "x": 800, "color": "#hex", "offstage": true, "lane": "back|front" } ],  // only if a vehicle appears
+  "vehicles": [ { "id": "car", "type": "${VEHICLES.map((v) => v.id).join('|')}", "x": 800, "color": "#hex", "offstage": true, "lane": "back|front" } ],  // only if a vehicle appears
   "beats": [ Beat ],
   "hold": seconds of establishing wide shot before the first beat (about 1.2; 0.6 for the first scene),
   "sting": true to play the short guitar sting over the hold (scene changes),
@@ -196,6 +199,7 @@ Beat = {
   "sfx": sound effect, "effect": screen effect,
   "caption": "on-screen text for time jumps or signs",
   "weather": "the weather from this beat on, for snow that starts or stops during the scene",
+  "music": "the music from this beat on; \"none\" stops it",
   "duration": seconds (silent beats only), "pauseAfter": seconds of silence after the beat
 }
 Leave out any field you don't need. Silent beats (no text) are for actions, entrances, reactions and pauses.
@@ -219,6 +223,10 @@ bursts:
 ${list(BURST_LIST)}
 crowd reactions:
 ${list(CROWD_LIST)}
+Music:
+${list(MUSIC_LIST)}
+Ambience:
+${list(AMBIENCE_LIST)}
 creatures (for "becomes"): ${SIDEKICKS.filter((s) => s.id !== 'none').map((s) => s.id).join(', ')}
 props (for "hold", "give" and blocking "hold"): ${propReference()}
 vehicles:
@@ -266,7 +274,8 @@ DIRECTING RULES
 7. Camera: wide by default. Cut to a close-up for punchlines, outbursts and reaction shots, a medium shot for intimate two-person moments, then cut back to wide. Don't cut on every line. Pans and follows are rare: save them for a reveal or a chase.
 8. Comic timing: pauseAfter 0.6 to 1.2 before deadpan answers and after shocking lines; a silent reaction beat (duration 1 to 1.5, with reactions) is often funnier than a line.
 9. Outdoor scenes in the snowy mountain town usually have "weather": "snow" unless the script says otherwise. A story set somewhere hot (a beach, Florida, a desert) gets no snow at all: build its outdoor sets from the kit with "warm": true, palms and sand or grass, not the snowy presets. Scene changes are hard cuts unless the script asks for a fade or a dissolve, or a big jump in time calls for one.
-10. Act out the stage directions: people who sit (at desks, on the couch, around the campfire) sit; people who lie down lie down; people who run run; people who sneak sneak; people who dance dance; anything someone picks up, eats, drinks, reads, throws or hands over becomes a "hold", "give" or "throw"; arrivals and departures by car or bus use a vehicle; anyone "on the TV" or "on the call" is on the screen; people who turn their backs or walk away do; crowds, crashes, fires, fights, gunshots, arrests and transformations are shown, not skipped.`;
+10. Act out the stage directions: people who sit (at desks, on the couch, around the campfire) sit; people who lie down lie down; people who run run; people who sneak sneak; people who dance dance; anything someone picks up, eats, drinks, reads, throws or hands over becomes a "hold", "give" or "throw"; arrivals and departures by car or bus use a vehicle; anyone "on the TV" or "on the call" is on the screen; people who turn their backs or walk away do; crowds, crashes, fires, fights, gunshots, arrests and transformations are shown, not skipped.
+11. Sound: give every scene the "ambience" its place would have. Music is rare, as in the show, and starts where the scene turns, on that beat: "tense" when a gun comes out or a threat lands, "sneaky" when someone creeps about, "chase" when a chase starts, "upbeat" for a montage or a plan coming together. The earnest closing speech about what everyone learned gets "sad" from its first line. Stop it with "none" when the moment has passed. Most scenes have no music. Footsteps, engines and doors look after themselves.`;
 }
 
 export function editSystem(): string {

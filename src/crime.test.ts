@@ -133,7 +133,7 @@ describe('boats, helicopters and vans', () => {
     const sc = ep.scenes[0];
     expect(sc.vehicles?.map((v) => v.type)).toEqual(['boat', 'helicopter', 'ambulance']);
     const silent = sc.beats.filter((b) => !b.text);
-    expect(silent.map((b) => b.sfx)).toEqual([undefined, 'helicopter', 'siren', undefined]);
+    expect(silent.map((b) => b.sfx)).toEqual([undefined, undefined, 'siren', undefined]);
     expect(silent[3].moves?.[0]).toMatchObject({ kind: 'exit' });
   });
 });

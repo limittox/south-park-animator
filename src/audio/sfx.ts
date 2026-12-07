@@ -247,6 +247,16 @@ export function playSfx(ctx: Ctx, dest: AudioNode, id: string, when: number): vo
       wobble(ctx, g.gain, t, 1.6, 9, 0.14, 'square');
       break;
     }
+    case 'door':
+      osc(ctx, 'sine', 150, t, 0.13, env(ctx, dest, t, 0.5, 0.002, 0.13), 62);
+      noise(ctx, t, 0.1, env(ctx, dest, t, 0.3, 0.002, 0.1), 'lowpass', 520);
+      noise(ctx, t + 0.03, 0.02, env(ctx, dest, t + 0.03, 0.12, 0.001, 0.02), 'highpass', 2600);
+      break;
+    // A footstep: the player and the exporter add one for every hop of a walk.
+    case 'step':
+      osc(ctx, 'sine', 96, t, 0.05, env(ctx, dest, t, 0.13, 0.002, 0.05), 55);
+      noise(ctx, t, 0.03, env(ctx, dest, t, 0.06, 0.001, 0.03), 'lowpass', 900);
+      break;
     case 'sting': {
       const src = ctx.createBufferSource();
       src.buffer = stingBuffer(ctx);

@@ -1,7 +1,7 @@
 import { memo, useRef, useState } from 'react';
-import type { CastMember, Crowd, KitPiece, KitSet, Scene, TimeOfDay, Transition, Vehicle, VehicleType, Weather } from '../episode/types';
+import type { AmbienceId, CastMember, Crowd, KitPiece, KitSet, MusicId, Scene, TimeOfDay, Transition, Vehicle, VehicleType, Weather } from '../episode/types';
 import { getVehicleDef, VEHICLES } from '../sets/vehicles';
-import { TRANSITION_LIST, WEATHER_LIST } from '../episode/catalog';
+import { AMBIENCE_LIST, MUSIC_LIST, TRANSITION_LIST, WEATHER_LIST } from '../episode/catalog';
 import { SCENES } from '../scenes/backgrounds';
 import { BACKDROPS, defaultKitSet, getPieceDef, GROUNDS, KIT_PIECES } from '../sets/kit';
 import { newId } from '../episode/normalize';
@@ -192,6 +192,26 @@ export function SetPanel({ scene, cast, onScene }: Props & { cast: CastMember[] 
             {WEATHER_LIST.map((w) => (
               <option key={w.id} value={w.id}>
                 {w.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Music
+          <select value={scene.music ?? 'none'} onChange={(e) => onScene({ ...scene, music: e.target.value === 'none' ? undefined : (e.target.value as MusicId) })} title="Plays from the start of the scene. A beat can change it part-way through.">
+            {MUSIC_LIST.map((m) => (
+              <option key={m.id} value={m.id} title={m.desc}>
+                {m.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Background sound
+          <select value={scene.ambience ?? 'none'} onChange={(e) => onScene({ ...scene, ambience: e.target.value === 'none' ? undefined : (e.target.value as AmbienceId) })}>
+            {AMBIENCE_LIST.map((m) => (
+              <option key={m.id} value={m.id} title={m.desc}>
+                {m.label}
               </option>
             ))}
           </select>

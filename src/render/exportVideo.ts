@@ -6,6 +6,7 @@ import bodyFontUrl from '@fontsource/nunito/files/nunito-latin-900-normal.woff2?
 import { audioCues, FPS, sampleEpisode, type CompiledEpisode } from '../episode/timeline';
 import { FLAT_CSS } from '../character/flat';
 import { playSfx } from '../audio/sfx';
+import { BED_GAIN, playBed } from '../audio/beds';
 import { toAudioBuffer, type VoicedLine } from '../audio/voices';
 import { FrameSvg } from './FrameSvg';
 import { loadScreenVideo, seekFrame } from './screenVideo';
@@ -36,13 +37,15 @@ function inlineFonts(): Promise<string> {
 }
 
 /** Mix every voice line and sound effect into one stereo track. */
-export async function mixAudio(ep: CompiledEpisode, lines: ReadonlyMap<string, VoicedLine>): Promise<AudioBuffer> {
+export async function mixAudio(ep: CompiledEpisode, lines: ReadonlyMap<string, VoicedLine>, soundtrack = true): Promise<AudioBuffer> {
   const length = Math.ceil((ep.duration + 0.3) * SAMPLE_RATE);
   const ctx = new OfflineAudioContext(2, length, SAMPLE_RATE);
   const bus = ctx.createGain();
   bus.connect(ctx.destination);
-  for (const cue of audioCues(ep)) {
-    if (cue.kind === 'line') {
+  for (const cue of audioCues(ep, soundtrack)) {
+    if (cue.kind === 'bed') {
+      if (cue.bed) playBed(ctx, bus, cue.bed, cue.t, cue.until ?? cue.t, BED_GAIN[cue.beatId as keyof typeof BED_GAIN] ?? BED_GAIN.ambience, 0, cue.rate);
+    } else if (cue.kind === 'line') {
       const line = lines.get(cue.beatId);
       if (!line) continue;
       const src = ctx.createBufferSource();
@@ -95,13 +98,15 @@ export interface ExportOptions {
   height: 720 | 1080;
   /** 9:16 for phones instead of 16:9. */
   vertical?: boolean;
+  /** Music and ambience in the mix. On unless turned off. */
+  soundtrack?: boolean;
   fps?: number;
   subtitles: boolean;
   onProgress: (p: ExportProgress) => void;
   signal?: AbortSignal;
 }
 
-export async function exportEpisode({ compiled, lines, height: short, vertical = false, fps = FPS, subtitles, onProgress, signal }: ExportOptions): Promise<Blob> {
+export async function exportEpisode({ compiled, lines, height: short, vertical = false, fps = FPS, subtitles, soundtrack = true, onProgress, signal }: ExportOptions): Promise<Blob> {
   const long = Math.round((short * 16) / 9 / 2) * 2;
   const [width, height] = vertical ? [short, long] : [long, short];
   const videoCodec = await getFirstEncodableVideoCodec(['avc', 'vp9', 'av1'], { width, height });
@@ -123,7 +128,7 @@ export async function exportEpisode({ compiled, lines, height: short, vertical =
 
   try {
     onProgress({ phase: 'audio', done: 0, total: 1 });
-    const mixed = audio ? await mixAudio(compiled, lines) : null;
+    const mixed = audio ? await mixAudio(compiled, lines, soundtrack) : null;
     const css = `<style>${await inlineFonts()}${FLAT_CSS}</style>`;
     const total = Math.ceil(compiled.duration * fps);
     let audioSent = 0;

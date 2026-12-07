@@ -42,7 +42,7 @@ export function ExportModal({ compiled, lines, missingVoices, voicing, onVoice, 
     try {
       // The encoder and the static renderer load only when someone exports.
       const { exportEpisode } = await import('../render/exportVideo');
-      const blob = await exportEpisode({ compiled, lines, height: s.exportHeight, vertical: s.vertical, subtitles: s.subtitles, onProgress: setProgress, signal: ctrl.signal });
+      const blob = await exportEpisode({ compiled, lines, height: s.exportHeight, vertical: s.vertical, subtitles: s.subtitles, soundtrack: s.soundtrack, onProgress: setProgress, signal: ctrl.signal });
       setResult({ blob, url: URL.createObjectURL(blob) });
     } catch (e) {
       if (!ctrl.signal.aborted) setError((e as Error).message);
@@ -112,6 +112,9 @@ export function ExportModal({ compiled, lines, missingVoices, voicing, onVoice, 
             </label>
             <label className="check">
               <input type="checkbox" checked={s.subtitles} onChange={(e) => updateSettings({ subtitles: e.target.checked })} /> Burn in subtitles
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={s.soundtrack} onChange={(e) => updateSettings({ soundtrack: e.target.checked })} /> Music and ambience
             </label>
           </div>
           {error && <div className="error-box">{error}</div>}

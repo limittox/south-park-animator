@@ -11,6 +11,8 @@ export interface Settings {
   vertical: boolean;
   /** Generate voices automatically after a script is turned into an episode. */
   autoVoice: boolean;
+  /** Play and export the music and ambience. Off for people who add their own in another app. */
+  soundtrack: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -21,6 +23,7 @@ export const DEFAULT_SETTINGS: Settings = {
   exportHeight: 720,
   vertical: false,
   autoVoice: true,
+  soundtrack: true,
 };
 
 const KEY = 'ptstudio.settings.v1';

@@ -1,5 +1,5 @@
 import type { CharacterState, MouthShape, View } from '../types';
-import type { ActionId, Beat, BurstId, CastMember, CrowdReaction, Episode, GestureId, MoodId, Move, Scene, SetSpec, SfxId, Shot, Vehicle, VehicleType, Weather } from './types';
+import type { ActionId, Beat, BurstId, CastMember, CrowdReaction, Episode, GestureId, MoodId, Move, MusicId, Scene, SetSpec, SfxId, Shot, Vehicle, VehicleType, Weather } from './types';
 import { getGeo, GROUND_Y, seatedGeo, sideGeo } from '../character/geometry';
 import { aimArms, danceArms, handOverArms, hugArms, lerpArms, poseArms, restArms, runArms, sneakArms, throwArms, walkArms, type ArmsPose } from '../character/pose';
 import { MOODS } from '../character/parts/face';
@@ -263,6 +263,8 @@ export interface CompiledScene {
   reactions: { t0: number; t1: number; kind: CrowdReaction }[];
   /** Changes of weather during the scene. */
   skies: { t: number; weather: Weather }[];
+  /** Changes of music during the scene. */
+  scores: { t: number; music: MusicId }[];
   screen: ScreenSpot;
 }
 
@@ -715,6 +717,7 @@ export function compileScene(scene: Scene, index: number, start: number, cast: M
         }
         const dur = m.kind === 'appear' || m.kind === 'vanish' ? 0 : out ? out.time : Math.max(0.35, Math.hypot(x1 - x0, y1 - y0) / speed);
         tr.moves.push({ t0, t1: t0 + dur, x0, x1, y0, y1, kind: m.kind, ...pace, ...(out ? { away: out.shrink } : {}) });
+        if (out?.door) sounds.push({ t: t0 + dur, sfx: 'door', beatId: tr.castId });
         Object.assign(p, { x: x1, y: y1, visible: m.kind !== 'exit' && m.kind !== 'vanish' });
         t0 += dur;
         if (x1 !== x0) tr.faces.push({ t: t0, face: 'front' });
@@ -775,6 +778,7 @@ export function compileScene(scene: Scene, index: number, start: number, cast: M
 
   const reactions: CompiledScene['reactions'] = [];
   const skies: CompiledScene['skies'] = [];
+  const scores: CompiledScene['scores'] = [];
   const beats: CompiledBeat[] = [];
   const shots: CompiledScene['shots'] = [{ t: 0, shot: { type: 'wide' } }];
   let t = nextPose(Math.max(0, scene.hold));
@@ -870,6 +874,7 @@ export function compileScene(scene: Scene, index: number, start: number, cast: M
     }
     for (const [id, mood] of Object.entries(beat.reactions ?? {})) tracks.get(id)?.moods.push({ t, mood });
     if (beat.weather) skies.push({ t, weather: beat.weather });
+    if (beat.music) scores.push({ t, music: beat.music });
     if (beat.crowd) reactions.push({ t0: t, t1: Math.max(end, t + REACTION_TIME), kind: beat.crowd });
     if (beat.burst) {
       const { kind, at = beat.who, x, stay } = beat.burst;
@@ -903,7 +908,7 @@ export function compileScene(scene: Scene, index: number, start: number, cast: M
     }
   }
 
-  return { scene, index, start, duration, groundY, beats, tracks: [...tracks.values()], vehicles: [...vehicles.values()], shots, flights, bursts, impacts, sounds, extras: crowdOf(scene), reactions, skies, screen: screenOf(scene.set) };
+  return { scene, index, start, duration, groundY, beats, tracks: [...tracks.values()], vehicles: [...vehicles.values()], shots, flights, bursts, impacts, sounds, extras: crowdOf(scene), reactions, skies, scores, screen: screenOf(scene.set) };
 }
 
 export function compileEpisode(episode: Episode, clips: ClipMap): CompiledEpisode {
@@ -1802,13 +1807,32 @@ export function locate(ep: CompiledEpisode, t: number): { scene: number; beat: n
 /** Everything that makes a sound, in episode time. Used by the player and the exporter. */
 export interface AudioCue {
   t: number;
-  kind: 'line' | 'sfx';
+  kind: 'line' | 'sfx' | 'bed';
+  /** For a bed, what it is: "music", "ambience" or "motor". */
   beatId: string;
   sfx?: string;
+  /** A loop that runs from `t` until `until`: music, ambience or an engine. `rate` plays it faster or slower. */
+  bed?: string;
+  until?: number;
+  rate?: number;
 }
 
-export function audioCues(ep: CompiledEpisode): AudioCue[] {
+/** `soundtrack` false leaves out the music and ambience, for people who add their own. */
+export function audioCues(ep: CompiledEpisode, soundtrack = true): AudioCue[] {
   const cues: AudioCue[] = [];
+  // Music and ambience run on across a scene change when the next scene has the same.
+  const beds = (kind: 'music' | 'ambience', changes: { t: number; id: string }[]) => {
+    let open: { t: number; id: string } | null = null;
+    for (const c of [...changes, { t: ep.duration, id: '' }]) {
+      if (open && c.id === open.id) continue;
+      if (open && open.id !== 'none' && c.t > open.t) cues.push({ t: open.t, kind: 'bed', beatId: kind, bed: open.id, until: c.t });
+      open = c;
+    }
+  };
+  if (soundtrack) {
+    beds('ambience', ep.scenes.map((sc) => ({ t: sc.start, id: sc.scene.ambience ?? 'none' })));
+    beds('music', ep.scenes.flatMap((sc) => [{ t: sc.start, id: sc.scene.music ?? 'none' }, ...sc.scores.map((s) => ({ t: sc.start + s.t, id: s.music }))]));
+  }
   if (ep.titleDuration > 0) cues.push({ t: 0.15, kind: 'sfx', beatId: 'title', sfx: 'sting' });
   for (const sc of ep.scenes) {
     if (sc.scene.sting) cues.push({ t: sc.start, kind: 'sfx', beatId: sc.scene.id, sfx: 'sting' });
@@ -1823,6 +1847,19 @@ export function audioCues(ep: CompiledEpisode): AudioCue[] {
       if (f.at) cues.push({ t: sc.start + f.t1, kind: 'sfx', beatId: f.beatId, sfx: 'slap' });
     }
     for (const s of sc.sounds) cues.push({ t: sc.start + s.t, kind: 'sfx', beatId: s.beatId, sfx: s.sfx });
+    // An engine while something drives; a helicopter's blades from take-off to landing.
+    for (const vt of sc.vehicles) {
+      const def = getVehicleDef(vt.vehicle.type);
+      const lead = def.fly ? 1 : 0;
+      for (const m of vt.moves) if (m.t1 > m.t0) cues.push({ t: sc.start + Math.max(0, m.t0 - lead), kind: 'bed', beatId: 'motor', bed: def.fly ? 'rotor' : 'engine', until: sc.start + Math.min(sc.duration, m.t1 + lead), rate: def.pitch ?? 1 });
+    }
+    // A footstep on every hop of a walk or a run. Creeping about makes no sound.
+    for (const tr of sc.tracks)
+      for (const m of tr.moves) {
+        if (m.sneak || (m.x0 === m.x1 && m.y0 === m.y1)) continue;
+        const period = m.run ? RUN_HOP : HOP_PERIOD;
+        for (let t = m.t0 + period; t <= m.t1 + 1e-6; t += period) cues.push({ t: sc.start + t, kind: 'sfx', beatId: tr.castId, sfx: 'step' });
+      }
     for (const i of sc.impacts) cues.push({ t: sc.start + i.t, kind: 'sfx', beatId: i.vehicle, sfx: 'crash' });
   }
   return cues.sort((a, b) => a.t - b.t);

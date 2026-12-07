@@ -95,12 +95,12 @@ export function screenOf(set: SetSpec): ScreenSpot {
 const OUTDOORS = new Set(['busstop', 'mainstreet', 'pond', 'townsign', 'campfire']);
 
 /** Where someone walking away from the camera ends up: the nearest door, or the distance outdoors. Null in a room with no door. */
-export function wayOut(set: SetSpec, x: number, groundY: number): { x: number; y: number; shrink: number; time: number } | null {
+export function wayOut(set: SetSpec, x: number, groundY: number): { x: number; y: number; shrink: number; time: number; door?: boolean } | null {
   if (set.kind === 'kit') {
     const doors = set.pieces.filter((p) => p.type === 'door').map((p) => resolvePiece(set, p));
     if (doors.length) {
       const door = doors.reduce((a, b) => (Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a));
-      return { x: door.x, y: door.y, shrink: 0.3, time: 1 };
+      return { x: door.x, y: door.y, shrink: 0.3, time: 1, door: true };
     }
   }
   const outside = set.kind === 'kit' ? set.place === 'exterior' : OUTDOORS.has(set.preset);

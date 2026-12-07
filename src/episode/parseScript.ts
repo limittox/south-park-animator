@@ -61,6 +61,7 @@ interface RawBeat {
   burst?: { kind: BurstId; at?: string; stay?: boolean };
   drift?: { item: string; style: 'blow' | 'roll' | 'fall' };
   weather?: string;
+  music?: string;
   /** What the sign they're holding says. */
   slogan?: string;
 }
@@ -70,6 +71,8 @@ interface RawScene {
   description: string;
   set: { kind: 'preset'; preset: string; time?: string } | { kind: 'kit'; place: 'interior' | 'exterior'; time: string; pieces: unknown[]; warm?: boolean; ground?: string; backdrop?: string; wall?: string; wallStyle?: string; wallAccent?: string; floor?: string; floorStyle?: string };
   weather: string;
+  music?: string;
+  ambience?: string;
   blocking: { who: string; x: number; depth: number; mood: MoodId; offstage?: boolean; sit?: string; lie?: string; in?: string; screen?: boolean; hold?: string }[];
   beats: RawBeat[];
   vehicles: { id: string; type: string; x: number; offstage: boolean; lane?: 'front' }[];
@@ -326,6 +329,29 @@ function weatherIn(text: string): string | undefined {
   return /\b(?:starts?|begins?|it'?s)\b/i.test(text) ? kind : undefined;
 }
 
+const MUSIC_WORDS: [RegExp, string][] = [
+  [/\b(?:tense|scary|ominous|suspens\w+|dramatic|dark|menacing|eerie|creepy)\b/i, 'tense'],
+  [/\b(?:sneaky|sneaking|tiptoe\w*|pizzicato|creeping|mischievous)\b/i, 'sneaky'],
+  [/\b(?:chase|action|fast|frantic|driving|urgent|exciting)\b/i, 'chase'],
+  [/\b(?:sad|emotional|sentimental|soft|gentle|touching|heartfelt|piano)\b/i, 'sad'],
+  [/\b(?:upbeat|happy|cheerful|jaunty|banjo|bluegrass|bouncy|triumphant)\b/i, 'upbeat'],
+];
+
+/** "Tense music plays.", "Sad piano.", "The music stops." Dancing to the music isn't a cue. */
+function musicIn(text: string): string | undefined {
+  if (!/\b(?:music|piano|banjo|soundtrack)\b/i.test(text)) return undefined;
+  if (/\b(?:stops?|fades? (?:out|away)|cuts? out|ends|dies)\b/i.test(text)) return 'none';
+  return MUSIC_WORDS.find(([re]) => re.test(text))?.[1];
+}
+
+/** The sound of a place, from the words in its heading. */
+const AMBIENCE_WORDS: [RegExp, string][] = [
+  [/\b(?:marina|docks?|harbou?r|pier|beach|shore|coast|island|sea|ocean|bay|lagoon|boat|yacht)\b/i, 'waves'],
+  [/\b(?:night ?club|strip club|club|disco|cabaret|casino|rave)\b/i, 'club'],
+  [/\b(?:cafeteria|lunch ?room|stadium|concert|mall|market|rally|protest|assembly)\b/i, 'crowd'],
+  [/\b(?:city|downtown|highway|freeway|airport|motel|parking|alley|traffic|gas station)\b/i, 'city'],
+];
+
 /** A role written the ordinary way: "the cashier" is the Cashier. "The phone" still isn't a character called Phone, nor "the kids" a character called Kids. */
 function capitalizeRoles(line: string, known: string[]): string {
   return known.reduce((l, name) => {
@@ -376,7 +402,7 @@ function vehicleBeat(text: string, subjects: string[], group: string | null, sce
       scene.vehicles.push(v);
     }
     for (const s of subjects) scene.riders.set(s, v.id);
-    return { moves: [{ who: v.id, kind: 'enter', x: 800 }], ...(subjects[0] ? { who: subjects[0] } : {}), ...(type === 'helicopter' ? { sfx: 'helicopter' } : type === 'ambulance' ? { sfx: 'siren' } : {}) };
+    return { moves: [{ who: v.id, kind: 'enter', x: 800 }], ...(subjects[0] ? { who: subjects[0] } : {}), ...(type === 'ambulance' ? { sfx: 'siren' } : {}) };
   }
   const leaving = /\b(drives? (off|away)|pulls? away|(?:speeds?|flies|sails?|roars?|races?) (off|away)|zooms? off|takes? off|lifts? off|leaves)\b/i.test(text);
   if (leaving && (type || subjects.some(riding) || (!subjects.length && scene.vehicles.length))) {
@@ -562,6 +588,11 @@ function actionBeat(direction: string, known: string[], scene: RawScene, looks: 
     if (scene.beats.length) beat.weather = sky;
     else scene.weather = sky;
   }
+  const tune = musicIn(text);
+  if (tune) {
+    if (scene.beats.length) beat.music = tune;
+    else if (tune !== 'none') scene.music = tune;
+  }
   if (vehicle) {
     // Moving a vehicle is the point of the sentence, so only what goes along with it is kept: "jumps in the car" isn't a jump.
     const { moves, caption: words, crowd: reacts, shot: framing, gesture, lookAt, mood, weather } = beat;
@@ -571,8 +602,8 @@ function actionBeat(direction: string, known: string[], scene: RawScene, looks: 
     return { ...(moves ? { moves } : {}), ...(noise ? { sfx: noise } : {}), ...(words ? { caption: words } : {}), ...(reacts ? { crowd: reacts, sfx: beat.sfx } : {}), ...(framing ? { shot: framing } : {}), ...(weather ? { weather } : {}), ...(vehicle.who ? { who: vehicle.who } : {}), ...(acting ? { who, gesture, lookAt, mood, hold: beat.hold } : {}) };
   }
   if (!beat.moves?.length) delete beat.moves;
-  if (!beat.moves && !beat.action && !beat.sfx && !beat.gesture && !beat.effect && !beat.hold && !beat.give && !beat.hug && !beat.mood && !beat.caption && !beat.shot && !beat.lookAt && !beat.face && !beat.crowd && !beat.burst && !beat.drift && !beat.becomes && !beat.weather) return null;
-  if ((beat.hold || beat.give) && !who && !beat.also) return beat.moves || beat.action || beat.sfx || beat.gesture || beat.effect || beat.caption || beat.shot || beat.crowd || beat.burst || beat.drift || beat.face || beat.weather ? { ...beat, hold: undefined, give: undefined } : null;
+  if (!beat.moves && !beat.action && !beat.sfx && !beat.gesture && !beat.effect && !beat.hold && !beat.give && !beat.hug && !beat.mood && !beat.caption && !beat.shot && !beat.lookAt && !beat.face && !beat.crowd && !beat.burst && !beat.drift && !beat.becomes && !beat.weather && !beat.music) return null;
+  if ((beat.hold || beat.give) && !who && !beat.also) return beat.moves || beat.action || beat.sfx || beat.gesture || beat.effect || beat.caption || beat.shot || beat.crowd || beat.burst || beat.drift || beat.face || beat.weather || beat.music ? { ...beat, hold: undefined, give: undefined } : null;
   if (who) beat.who = who;
   return beat;
 }
@@ -737,7 +768,20 @@ export function parseScript(script: string): Episode {
       });
       if (b.moves && !b.moves.length) delete b.moves;
     });
-    s.beats = s.beats.filter((b) => b.text || b.moves || b.action || b.sfx || b.effect || b.gesture || b.hold || b.give || b.hug || b.mood || b.caption || b.shot || b.lookAt || b.face || b.crowd || b.burst || b.drift || b.becomes || b.weather);
+    s.beats = s.beats.filter((b) => b.text || b.moves || b.action || b.sfx || b.effect || b.gesture || b.hold || b.give || b.hug || b.mood || b.caption || b.shot || b.lookAt || b.face || b.crowd || b.burst || b.drift || b.becomes || b.weather || b.music);
+    // The sound of the place: a crowd if there is one, what the heading says, a street somewhere hot, or wind over the snow outdoors.
+    const outdoors = s.set.kind === 'kit' ? s.set.place === 'exterior' : SNOWY_PRESETS.has(s.set.preset) || s.set.preset === 'campfire';
+    const warm = s.set.kind === 'kit' && !!s.set.warm;
+    s.ambience = s.crowd ? 'crowd' : AMBIENCE_WORDS.find(([re]) => re.test(s.description))?.[1] ?? (outdoors ? (warm ? (s.set.kind === 'kit' && s.set.ground === 'road' ? 'city' : 'none') : 'wind') : 'none');
+    // With no music asked for, the scene scores itself from the moment it turns: creeping about, a gun coming out, tears.
+    if (!s.music && !s.beats.some((b) => b.music)) {
+      for (const b of s.beats) {
+        const cue = b.moves?.some((m) => m.sneak) ? 'sneaky' : b.action === 'shoot' || b.gesture === 'aim' || b.hold === 'pistol' || b.hold === 'rifle' ? 'tense' : b.mood === 'cry' ? 'sad' : undefined;
+        if (!cue) continue;
+        b.music = cue;
+        break;
+      }
+    }
     // A built set gets the furniture people sit on: "sit at a table" in a bar needs a table.
     const sits = [...seated].map(([who, on]) => ({ who, on }));
     for (const m of s.beats.flatMap((b) => b.moves ?? [])) if (m.kind === 'sit' || m.kind === 'lie') sits.push({ who: m.who, on: m.on ?? 'seat' });

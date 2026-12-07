@@ -79,7 +79,7 @@ export function scriptWritingPrompt({ crew = [], draft = '' }: PromptContext = {
 - The main characters are usually nine-year-old kids. Grown-ups are teachers, parents, cashiers, cops, news anchors and the like.
 - Comedy that works here: a dumb idea taken completely seriously, escalating absurdity, deadpan reactions, a twist at the end, and an over-earnest lesson that misses the point.
 - Every character must be original. Don't use characters, names or catchphrases from any existing TV show.
-- Skip music cues. The app's director handles those.`,
+- Music is optional and the app adds background sound by itself. To ask for music, put a cue on its own line: "Tense music plays.", "Sneaky music plays.", "Chase music plays.", "Upbeat music plays.", "Sad piano plays." or "The music stops."`,
 
     crew.length ? `MY CHARACTERS\nI've already designed these characters. Use them when they fit, spelled exactly like this: ${crew.join(', ')}.` : '',
 

@@ -19,6 +19,8 @@ interface Props {
   compiled: CompiledEpisode;
   lines: ReadonlyMap<string, VoicedLine>;
   subtitles: boolean;
+  /** Play the music and ambience. */
+  soundtrack: boolean;
   /** Show the 9:16 phone framing. */
   vertical: boolean;
   editing: 'actors' | 'set';
@@ -75,7 +77,7 @@ function useScreenImage(id: string | undefined, t: number, playing: boolean): st
 const fmt = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
 export const StagePlayer = forwardRef<PlayerHandle, Props>(function StagePlayer(
-  { compiled, lines, subtitles, vertical, editing, selectedActor, onSelectActor, onLocate, onDragActor, onDragPiece, tools },
+  { compiled, lines, subtitles, soundtrack, vertical, editing, selectedActor, onSelectActor, onLocate, onDragActor, onDragPiece, tools },
   ref,
 ) {
   const [t, setT] = useState(0);
@@ -97,7 +99,7 @@ export const StagePlayer = forwardRef<PlayerHandle, Props>(function StagePlayer(
   const startAt = useCallback(
     (from: number) => {
       const t0 = from >= duration - 0.05 ? 0 : from;
-      engine.current.start(t0, audioCues(compiled), lines, fallbackText);
+      engine.current.start(t0, audioCues(compiled, soundtrack), lines, fallbackText);
       setT(t0);
       setPlaying(true);
     },
@@ -149,8 +151,8 @@ export const StagePlayer = forwardRef<PlayerHandle, Props>(function StagePlayer(
       firstRun.current = false;
       return;
     }
-    if (engine.current.playing) engine.current.start(engine.current.now(), audioCues(compiled), lines, fallbackText);
-  }, [compiled, lines, fallbackText]);
+    if (engine.current.playing) engine.current.start(engine.current.now(), audioCues(compiled, soundtrack), lines, fallbackText);
+  }, [compiled, lines, fallbackText, soundtrack]);
 
   useEffect(() => () => engine.current.stop(), []);
   useEffect(() => {

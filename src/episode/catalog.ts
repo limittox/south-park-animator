@@ -1,4 +1,4 @@
-import type { ActionId, BurstId, CrowdReaction, Facing, GestureId, MoodId, ScreenEffect, SfxId, ShotType, Transition, Weather } from './types';
+import type { ActionId, AmbienceId, BurstId, CrowdReaction, Facing, GestureId, MoodId, MusicId, ScreenEffect, SfxId, ShotType, Transition, Weather } from './types';
 
 /** The animation vocabulary: shown in the editor and handed to the LLM, so every entry says what it looks like. */
 export interface VocabEntry<T extends string> {
@@ -85,6 +85,25 @@ export const SFX_LIST: VocabEntry<SfxId>[] = [
   { id: 'screech', label: 'Tyre screech', desc: 'tyres screeching' },
   { id: 'helicopter', label: 'Helicopter', desc: 'helicopter blades chopping' },
   { id: 'alarm', label: 'Alarm', desc: 'a bank or burglar alarm ringing' },
+  { id: 'door', label: 'Door', desc: 'a door shutting (people leaving through a door make it themselves)' },
+];
+
+export const MUSIC_LIST: VocabEntry<MusicId>[] = [
+  { id: 'none', label: 'No music', desc: 'silence under the voices (the usual)' },
+  { id: 'upbeat', label: 'Upbeat', desc: 'a jaunty banjo tune: a good day in town, a plan coming together' },
+  { id: 'tense', label: 'Tense', desc: 'a low drone and a heartbeat: stand-offs, threats, something about to go wrong' },
+  { id: 'sneaky', label: 'Sneaky', desc: 'tiptoeing plucked strings: creeping about, schemes' },
+  { id: 'chase', label: 'Chase', desc: 'fast and driving: chases, escapes, panic' },
+  { id: 'sad', label: 'Sad piano', desc: 'slow piano: tears, goodbyes, and the earnest lesson at the end' },
+];
+
+export const AMBIENCE_LIST: VocabEntry<AmbienceId>[] = [
+  { id: 'none', label: 'Quiet', desc: 'no background sound (most rooms)' },
+  { id: 'wind', label: 'Wind', desc: 'wind over snow: outdoors in the mountain town' },
+  { id: 'waves', label: 'Waves', desc: 'waves rolling in: beaches, docks, boats' },
+  { id: 'city', label: 'City', desc: 'a rumble of traffic with a far-off horn: city streets' },
+  { id: 'crowd', label: 'Crowd', desc: 'a room full of people talking: cafeterias, rallies, audiences' },
+  { id: 'club', label: 'Club', desc: 'dance music thumping through a wall: nightclubs, parties' },
 ];
 
 export const EFFECT_LIST: VocabEntry<ScreenEffect>[] = [
@@ -136,6 +155,8 @@ export const ACTION_IDS = ACTION_LIST.map((m) => m.id);
 export const SHOT_IDS = SHOT_LIST.map((m) => m.id);
 export const SFX_IDS = SFX_LIST.map((m) => m.id);
 export const EFFECT_IDS = EFFECT_LIST.map((m) => m.id);
+export const MUSIC_IDS = MUSIC_LIST.map((m) => m.id);
+export const AMBIENCE_IDS = AMBIENCE_LIST.map((m) => m.id);
 export const TRANSITION_IDS = TRANSITION_LIST.map((m) => m.id);
 export const FACE_IDS = FACE_LIST.map((m) => m.id);
 export const BURST_IDS = BURST_LIST.map((m) => m.id);
