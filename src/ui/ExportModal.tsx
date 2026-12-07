@@ -42,7 +42,7 @@ export function ExportModal({ compiled, lines, missingVoices, voicing, onVoice, 
     try {
       // The encoder and the static renderer load only when someone exports.
       const { exportEpisode } = await import('../render/exportVideo');
-      const blob = await exportEpisode({ compiled, lines, height: s.exportHeight, vertical: s.vertical, subtitles: s.subtitles, soundtrack: s.soundtrack, onProgress: setProgress, signal: ctrl.signal });
+      const blob = await exportEpisode({ compiled, lines, height: s.exportHeight, vertical: s.vertical, subtitles: s.subtitles && (s.captionStyle === 'pop' ? 'pop' : true), soundtrack: s.soundtrack, onProgress: setProgress, signal: ctrl.signal });
       setResult({ blob, url: URL.createObjectURL(blob) });
     } catch (e) {
       if (!ctrl.signal.aborted) setError((e as Error).message);
@@ -110,8 +110,16 @@ export function ExportModal({ compiled, lines, missingVoices, voicing, onVoice, 
                 <option value={1080}>{s.vertical ? '1080 × 1920' : '1920 × 1080'}</option>
               </select>
             </label>
-            <label className="check">
-              <input type="checkbox" checked={s.subtitles} onChange={(e) => updateSettings({ subtitles: e.target.checked })} /> Burn in subtitles
+            <label>
+              Captions
+              <select
+                value={s.subtitles ? s.captionStyle : 'off'}
+                onChange={(e) => updateSettings(e.target.value === 'off' ? { subtitles: false } : { subtitles: true, captionStyle: e.target.value as 'lines' | 'pop' })}
+              >
+                <option value="off">None</option>
+                <option value="lines">Whole lines</option>
+                <option value="pop">Pop-up words</option>
+              </select>
             </label>
             <label className="check">
               <input type="checkbox" checked={s.soundtrack} onChange={(e) => updateSettings({ soundtrack: e.target.checked })} /> Music and ambience

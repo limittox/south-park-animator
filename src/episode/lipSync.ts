@@ -53,6 +53,37 @@ export function sounds(text: string): { shape: MouthShape | null; weight: number
   return (words.match(SOUND) ?? []).map((s) => ({ shape: s in SHAPES ? SHAPES[s] : 'ee', weight: /^[aeiouy]/.test(s) ? 2 : 1 }));
 }
 
+/** A word of a line and when it starts, in seconds from the start of the line. */
+export interface TimedWord {
+  text: string;
+  t: number;
+}
+
+/**
+ * When each word of a line starts. Like the mouths, it's the audio that says when: the words share out the
+ * time there's sound, longer words taking more of it, so a pause in the speech holds the caption on the last word said.
+ */
+export function wordTimes(text: string, env: Float32Array, duration: number, envFps: number): TimedWord[] {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  const weights = words.map((w) => Math.max(1, sounds(w).reduce((a, s) => a + s.weight, 0)));
+  const total = weights.reduce((a, b) => a + b, 0);
+  const n = Math.max(1, Math.min(env.length, Math.ceil(duration * envFps)));
+  // How much sound there has been by each moment.
+  const heard = new Float32Array(n);
+  let voiced = 0;
+  for (let i = 0; i < n; i++) heard[i] = env[i] >= 0.14 ? ++voiced : voiced;
+  let before = 0;
+  let at = 0;
+  return words.map((w, k) => {
+    const share = before / total;
+    before += weights[k];
+    // With no sound to go by, they're spread evenly over the line.
+    if (!voiced) return { text: w, t: share * duration };
+    while (at < n - 1 && heard[at] <= share * voiced) at++;
+    return { text: w, t: at / envFps };
+  });
+}
+
 /** One mouth per pose. `env` is loudness over time at `envFps`. */
 export function mouthTrack(text: string, env: Float32Array, duration: number, poseFps: number, envFps: number): MouthPose[] {
   const span = envFps / poseFps;

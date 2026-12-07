@@ -9,7 +9,7 @@ import { kitGroundY } from '../sets/kit';
 import { getVehicleDef } from '../sets/vehicles';
 import { seeded } from '../character/parts/common';
 import { findSeat, pickSlot, screenOf, seatSlots, seatsOf, wayOut, type ScreenSpot, type SeatSpot } from './seats';
-import { mouthTrack, type MouthPose } from './lipSync';
+import { mouthTrack, wordTimes, type MouthPose, type TimedWord } from './lipSync';
 import { stockCharacter } from './normalize';
 import { DEFAULT_CHARACTER } from '../data/defaults';
 
@@ -110,6 +110,8 @@ export interface CompiledBeat {
   end: number;
   /** When the next beat starts. */
   next: number;
+  /** A line's words and when each is said, for captions that follow the voice. */
+  words?: TimedWord[];
 }
 
 interface MoveSeg {
@@ -818,7 +820,9 @@ export function compileScene(scene: Scene, index: number, start: number, cast: M
     if (who && look) {
       if (beat.mood) who.moods.push({ t, mood: beat.mood });
       if (beat.text?.trim()) {
-        const mouth = mouthTrack(beat.text, clips.get(beat.id)?.env ?? syntheticEnvelope(beat.text, len), len, POSE_FPS, ENV_FPS);
+        const env = clips.get(beat.id)?.env ?? syntheticEnvelope(beat.text, len);
+        const mouth = mouthTrack(beat.text, env, len, POSE_FPS, ENV_FPS);
+        cb.words = wordTimes(beat.text, env, len, ENV_FPS);
         who.talks.push({ t0: t, t1: end, beatId: beat.id, lookAt: beat.lookAt, mouth });
       } else if (beat.lookAt) who.sideEyes.push({ t0: t, t1: cb.next, at: beat.lookAt });
       // Everyone doing it together.
@@ -1041,7 +1045,8 @@ export interface SceneFrame {
   split?: { set: SetSpec; weather: Weather; left: Camera; right: Camera };
   beat: CompiledBeat | null;
   caption: string | null;
-  subtitle: { who: string; text: string } | null;
+  /** The line being said. `words` and `at` (seconds into the line) are there for captions that follow the voice. */
+  subtitle: { who: string; text: string; words?: TimedWord[]; at?: number } | null;
   flash: number;
   /** Black over the picture, 0..1. */
   fade: number;
@@ -1239,6 +1244,9 @@ function headBox(af: Pick<ActorFrame, 'x' | 'y' | 'scale' | 'c' | 'lift' | 'hipY
     top: y + (g.headCy - g.headRy * 1.6 - GROUND_Y) * af.scale,
   };
 }
+
+/** The top of someone's head and hat in scene coordinates. Hops and the bob of talking are left out, so a caption above it stays put. */
+export const headTopOf = (a: ActorFrame): number => headBox({ ...a, lift: 0 }).top;
 
 function fitCamera(cx: number, cy: number, w: number): Camera {
   const ww = clamp(w, 360, SCENE_W);
@@ -1731,7 +1739,7 @@ export function sampleScene(sc: CompiledScene, ep: CompiledEpisode, t: number): 
   for (const b of sc.beats) if (b.beat.caption && t >= b.start && t < Math.max(b.next, b.start + 2.2)) caption = b.beat.caption;
 
   let subtitle: SceneFrame['subtitle'] = null;
-  if (beat?.beat.text && t < beat.end) subtitle = { who: ep.cast.get(beat.beat.who ?? '')?.name ?? '', text: beat.beat.text };
+  if (beat?.beat.text && t < beat.end) subtitle = { who: ep.cast.get(beat.beat.who ?? '')?.name ?? '', text: beat.beat.text, ...(beat.words ? { words: beat.words, at: t - beat.start } : {}) };
 
   const { split } = sc.scene;
   return {

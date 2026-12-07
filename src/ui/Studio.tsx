@@ -211,7 +211,7 @@ export function Studio({ editor, settings, bank, onOpenSettings }: Props) {
           ref={player}
           compiled={compiled}
           lines={bank.lines}
-          subtitles={settings.subtitles}
+          subtitles={settings.subtitles && (settings.captionStyle === 'pop' ? 'pop' : true)}
           soundtrack={settings.soundtrack}
           vertical={settings.vertical}
           editing={tab === 'set' ? 'set' : 'actors'}
@@ -226,8 +226,13 @@ export function Studio({ editor, settings, bank, onOpenSettings }: Props) {
               <button className="chip" aria-pressed={episode.titleCard} onClick={() => set((ep) => ({ ...ep, titleCard: !ep.titleCard }))} title="Open with the title card">
                 Title
               </button>
-              <button className="chip" aria-pressed={settings.subtitles} onClick={() => updateSettings({ subtitles: !settings.subtitles })} title="Subtitles">
-                CC
+              <button
+                className="chip"
+                aria-pressed={settings.subtitles}
+                onClick={() => updateSettings(!settings.subtitles ? { subtitles: true, captionStyle: 'lines' } : settings.captionStyle === 'lines' ? { captionStyle: 'pop' } : { subtitles: false })}
+                title="Captions: off, then whole lines, then pop-up words that follow the voice"
+              >
+                {settings.subtitles && settings.captionStyle === 'pop' ? 'CC pop' : 'CC'}
               </button>
               <button className="chip" aria-pressed={settings.soundtrack} onClick={() => updateSettings({ soundtrack: !settings.soundtrack })} title="Music and ambience, in the player and in exported videos">
                 ♪ Music

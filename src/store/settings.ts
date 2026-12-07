@@ -6,6 +6,8 @@ export interface Settings {
   llmModel: string;
   ttsModel: string;
   subtitles: boolean;
+  /** How captions look when they're on: the whole line along the bottom, or a few big words at a time following the voice. */
+  captionStyle: 'lines' | 'pop';
   exportHeight: 720 | 1080;
   /** Preview and export 9:16 for phones (TikTok, Reels, Shorts). */
   vertical: boolean;
@@ -20,6 +22,7 @@ export const DEFAULT_SETTINGS: Settings = {
   llmModel: 'anthropic/claude-sonnet-5.5',
   ttsModel: 'google/gemini-3.8-flash-tts',
   subtitles: false,
+  captionStyle: 'lines',
   exportHeight: 720,
   vertical: false,
   autoVoice: true,

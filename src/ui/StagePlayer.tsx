@@ -18,7 +18,7 @@ export interface PlayerHandle {
 interface Props {
   compiled: CompiledEpisode;
   lines: ReadonlyMap<string, VoicedLine>;
-  subtitles: boolean;
+  subtitles: boolean | 'pop';
   /** Play the music and ambience. */
   soundtrack: boolean;
   /** Show the 9:16 phone framing. */

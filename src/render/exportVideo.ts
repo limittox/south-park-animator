@@ -101,7 +101,7 @@ export interface ExportOptions {
   /** Music and ambience in the mix. On unless turned off. */
   soundtrack?: boolean;
   fps?: number;
-  subtitles: boolean;
+  subtitles: boolean | 'pop';
   onProgress: (p: ExportProgress) => void;
   signal?: AbortSignal;
 }

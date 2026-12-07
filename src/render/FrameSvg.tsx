@@ -1,6 +1,7 @@
 import { memo, useId, type ReactNode, type Ref, type SVGProps } from 'react';
 import type { SetSpec, TimeOfDay, Weather } from '../episode/types';
-import { FRAME_H, FRAME_W, PANEL_W, verticalCamera, VFRAME_H, VFRAME_W, type ActorFrame, type Camera, type Frame, type PropFrame, type SceneFrame, type VehicleFrame } from '../episode/timeline';
+import type { TimedWord } from '../episode/lipSync';
+import { FRAME_H, FRAME_W, PANEL_W, headTopOf, verticalCamera, VFRAME_H, VFRAME_W, type ActorFrame, type Camera, type Frame, type PropFrame, type SceneFrame, type VehicleFrame } from '../episode/timeline';
 import { CharacterGroup } from '../character/Character';
 import { getGeo, handPos } from '../character/geometry';
 import { HELD, SIDEKICKS } from '../character/parts/held';
@@ -199,6 +200,57 @@ function Subtitle({ who, text, size: { w, h } }: { who: string; text: string; si
   );
 }
 
+/** Pop-up captions show a few words at a time: up to three, fewer if they're long, and never running on past the end of a sentence. */
+export function popChunks(words: TimedWord[]): { t: number; words: TimedWord[] }[] {
+  const groups: TimedWord[][] = [];
+  let cur: TimedWord[] = [];
+  let len = 0;
+  const close = () => {
+    if (cur.length) groups.push(cur);
+    cur = [];
+    len = 0;
+  };
+  for (const w of words) {
+    if (cur.length >= 3 || (cur.length && len + w.text.length > 14)) close();
+    cur.push(w);
+    len += w.text.length + 1;
+    if (/[.!?…]["'”’)]*$/.test(w.text)) close();
+  }
+  close();
+  // The first group is up from the start of the line, before the first sound.
+  return groups.map((g, i) => ({ t: i ? g[0].t : 0, words: g }));
+}
+
+/** Big words that follow the voice, the one being said lit up: the kind of caption phone videos use. */
+function PopCaption({ words, at, y: where, size: { w, h } }: { words: TimedWord[]; at: number; y?: number; size: Size }) {
+  const chunks = popChunks(words);
+  let i = 0;
+  while (i < chunks.length - 1 && chunks[i + 1].t <= at) i++;
+  const chunk = chunks[i];
+  if (!chunk) return null;
+  const saying = Math.max(0, chunk.words.filter((x) => x.t <= at).length - 1);
+  const chars = chunk.words.reduce((a, x) => a + x.text.length + 1, -1);
+  const tall = w < h;
+  // A long word shrinks to fit rather than running off the sides.
+  const fontSize = (tall ? 84 : 76) * Math.min(1, 15 / chars);
+  // Along the bottom, as subtitles go; on a phone, over the chest in a close-up, above the app's own caption and buttons.
+  const y = where ?? (tall ? h * 0.8 : h - 78);
+  // Each group slaps on a little small, overshoots and settles.
+  const k = (at - chunk.t) / 0.12;
+  const scale = k < 1 ? 0.78 + 0.3 * k : 1 + 0.08 * Math.max(0, 2 - k);
+  return (
+    <g transform={`translate(${w / 2} ${y.toFixed(0)}) rotate(${i % 2 ? 1.5 : -1.5}) scale(${scale.toFixed(3)})`}>
+      <text textAnchor="middle" fontFamily={DISPLAY} fontSize={fontSize.toFixed(1)} fill="#fff" stroke="#111" strokeWidth={(fontSize * 0.2).toFixed(1)} strokeLinejoin="round" paintOrder="stroke">
+        {chunk.words.map((x, n) => (
+          <tspan key={n} fill={n === saying ? '#ffe14d' : '#fff'}>
+            {(n ? ' ' : '') + x.text.toUpperCase()}
+          </tspan>
+        ))}
+      </text>
+    </g>
+  );
+}
+
 function TitleCard({ title, t, size: { w, h } }: { title: string; t: number; size: Size }) {
   // The card slaps onto the screen: it starts a bit small, overshoots, settles. It's never off screen.
   const k = Math.min(1, t / 0.35);
@@ -233,7 +285,8 @@ function TitleCard({ title, t, size: { w, h } }: { title: string; t: number; siz
 
 export interface FrameSvgProps extends Omit<SVGProps<SVGSVGElement>, 'children'> {
   frame: Frame | null;
-  subtitles?: boolean;
+  /** Captions for the line being said: true draws it whole along the bottom, "pop" a few big words at a time, following the voice. */
+  subtitles?: boolean | 'pop';
   /** Wraps each actor, for editing handles. */
   renderActor?: (a: ActorFrame, node: ReactNode) => ReactNode;
   /** Extra content in scene space, drawn over the set (editing overlays). */
@@ -354,11 +407,11 @@ function SceneContent({ frame, half, renderActor, sceneOverlay, screenImage }: P
   );
 }
 
-function Overlays({ frame, subtitles, freeCamera, size }: Pick<FrameSvgProps, 'subtitles' | 'freeCamera'> & { frame: SceneFrame; size: Size }) {
+function Overlays({ frame, subtitles, freeCamera, size, captionY }: Pick<FrameSvgProps, 'subtitles' | 'freeCamera'> & { frame: SceneFrame; size: Size; captionY?: number }) {
   return (
     <>
       {frame.caption && <Caption text={frame.caption} size={size} />}
-      {subtitles && frame.subtitle && <Subtitle who={frame.subtitle.who} text={frame.subtitle.text} size={size} />}
+      {subtitles && frame.subtitle && (subtitles === 'pop' && frame.subtitle.words ? <PopCaption words={frame.subtitle.words} at={frame.subtitle.at ?? 0} y={captionY} size={size} /> : <Subtitle who={frame.subtitle.who} text={frame.subtitle.text} size={size} />)}
       {frame.flash > 0 && <rect width={size.w} height={size.h} fill="#fff" opacity={frame.flash} />}
       {frame.fade > 0 && !freeCamera && <rect width={size.w} height={size.h} fill="#000" opacity={frame.fade} />}
     </>
@@ -383,7 +436,8 @@ function SplitSvg({ frame, split, subtitles, renderActor, screenImage, vertical,
       {panel('left', split.left)}
       {panel('right', split.right)}
       <g pointerEvents="none">
-        <Overlays frame={frame} subtitles={subtitles} size={size} />
+        {/* A phone call's caption sits on the join between the two halves. */}
+        <Overlays frame={frame} subtitles={subtitles} size={size} captionY={vertical ? size.h / 2 + 28 : undefined} />
       </g>
     </svg>
   );
@@ -397,6 +451,11 @@ function SceneSvg({ frame, subtitles, renderActor, sceneOverlay, freeCamera, scr
   const k = cam.w / size.w;
   // The set editor shows the whole stage, so it leaves out what's only there for the transition.
   const under = freeCamera ? undefined : frame.under;
+  // A tall frame is mostly one big head, and a caption across the face hides the acting: it goes just above the
+  // head of whoever's talking, unless there's no room up there (a close-up).
+  const talker = tall ? frame.actors.find((a) => a.castId === frame.beat?.beat.who && !a.tile) : undefined;
+  const overHead = talker ? (headTopOf(talker) - cam.y) / k - 24 : 0;
+  const captionY = overHead >= size.h * 0.16 ? overHead : undefined;
   return (
     <svg ref={svgRef} viewBox={viewBoxOf(cam)} preserveAspectRatio="xMidYMid slice" {...rest}>
       <SceneContent frame={frame} renderActor={renderActor} sceneOverlay={sceneOverlay} screenImage={screenImage} />
@@ -408,7 +467,7 @@ function SceneSvg({ frame, subtitles, renderActor, sceneOverlay, freeCamera, scr
             </svg>
           </g>
         )}
-        <Overlays frame={frame} subtitles={subtitles} freeCamera={freeCamera} size={size} />
+        <Overlays frame={frame} subtitles={subtitles} freeCamera={freeCamera} size={size} captionY={captionY} />
       </g>
     </svg>
   );
