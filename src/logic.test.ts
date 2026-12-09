@@ -13,8 +13,8 @@ import { applyCrew, applyEdit, applyScriptSigns } from './ai/director';
 import { extractJson } from './ai/openrouter';
 import { envelope, processVoice, resample, timeStretch, trimSilence } from './audio/dsp';
 import { directionMode, speechFormat, speechRequest } from './audio/voices';
-import { poseArms, restArms, walkArms } from './character/pose';
-import { getGeo, seatedGeo, sideGeo } from './character/geometry';
+import { lerpArms, poseArms, restArms, walkArms } from './character/pose';
+import { armPath, getGeo, seatedGeo, sideGeo } from './character/geometry';
 import { CharacterGroup } from './character/Character';
 import { HAIR } from './character/parts/hair';
 import { HATS } from './character/parts/hats';
@@ -756,6 +756,134 @@ describe('poses', () => {
       expect(palm[0].over).toBe(true);
       expect(palm[1].over).toBe(false);
     }
+  });
+
+  it('moves the forearm on its own: the elbow holds still while the hand waves, or beats time with the voice', () => {
+    const g = getGeo('adult', 'round');
+    const far = (p: number[], q: number[]) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+    for (const [a, b] of [
+      [poseArms(g, 'wave', 1, 0)[1], poseArms(g, 'wave', 1, 0.1)[1]],
+      [poseArms(g, 'explain', 1, 0.2, 0)[1], poseArms(g, 'explain', 1, 0.2, 1)[1]],
+    ]) {
+      expect(a.ctrl).toEqual(b.ctrl);
+      expect(far(a.hand, b.hand)).toBeGreaterThan(8);
+      // Upper arm and forearm are the same length, and stay that long.
+      expect(far(a.start, a.ctrl)).toBeCloseTo(far(a.ctrl, a.hand));
+      expect(far(b.ctrl, b.hand)).toBeCloseTo(far(a.ctrl, a.hand));
+    }
+  });
+
+  it('bends the elbow further the nearer the hand has to come', () => {
+    const g = getGeo('adult', 'round');
+    const off = (a: { start: number[]; ctrl: number[]; end: number[] }) => Math.hypot(a.ctrl[0] - (a.start[0] + a.end[0]) / 2, a.ctrl[1] - (a.start[1] + a.end[1]) / 2);
+    expect(off(poseArms(g, 'point', 1, 0)[1])).toBeLessThan(12);
+    expect(off(poseArms(g, 'hipHands', 1, 0)[1])).toBeGreaterThan(30);
+  });
+
+  it('raises an arm elbow first, with the forearm following', () => {
+    const g = getGeo('adult', 'round');
+    const rest = restArms(g);
+    const up = poseArms(g, 'armsUp', 1, 0);
+    const early = lerpArms(rest, up, 0.3)[1];
+    expect(early.hand).toEqual(rest[1].hand);
+    expect(early.ctrl[1]).toBeLessThan(rest[1].ctrl[1] - 10);
+    const late = lerpArms(rest, up, 0.7)[1];
+    expect(late.ctrl[0]).toBeCloseTo(up[1].ctrl[0]);
+    expect(late.hand[1]).toBeGreaterThan(up[1].hand[1] + 10);
+    expect(lerpArms(rest, up, 1)).toBe(up);
+  });
+
+  it('draws a posed arm as two straight pieces with a round elbow, and an arm at rest as one soft curve', () => {
+    const g = getGeo('adult', 'round');
+    expect(armPath(restArms(g)[1])).toMatch(/^M [-\d.]+ [-\d.]+ Q /);
+    const arm = poseArms(g, 'fists', 1, 0)[1];
+    const pts = armPath(arm).split(/ ?[ML] /).filter(Boolean).map((p) => p.split(' ').map(Number));
+    expect(pts[0][0]).toBeCloseTo(arm.start[0], 0);
+    expect(pts[pts.length - 1][1]).toBeCloseTo(arm.end[1], 0);
+    // It passes much nearer the elbow than a single curve through the same three points would.
+    const near = Math.min(...pts.map((p) => Math.hypot(p[0] - arm.ctrl[0], p[1] - arm.ctrl[1])));
+    const soft = Math.hypot((arm.start[0] + arm.end[0]) / 4 + arm.ctrl[0] / 2 - arm.ctrl[0], (arm.start[1] + arm.end[1]) / 4 + arm.ctrl[1] / 2 - arm.ctrl[1]);
+    expect(near).toBeLessThan(soft * 0.6);
+    // The sleeve half stops at the elbow.
+    const sleeve = armPath(arm, 0, 0.5).split(/ ?[ML] /).filter(Boolean).map((p) => p.split(' ').map(Number));
+    expect(Math.hypot(sleeve[sleeve.length - 1][0] - arm.ctrl[0], sleeve[sleeve.length - 1][1] - arm.ctrl[1])).toBeCloseTo(near, 0);
+  });
+});
+
+describe('talking heads', () => {
+  const talker = () => {
+    const ep = normalizeEpisode({ cast: [{ name: 'A' }, { name: 'B' }], scenes: [{ blocking: [{ who: 'A', x: 500 }, { who: 'B', x: 1100 }], beats: [{ who: 'B', duration: 2 }, { who: 'A', text: 'Oh my gosh, you guys, this is the best day of my whole entire life!' }, { who: 'B', duration: 2 }] }] }, '');
+    ep.titleCard = false;
+    const c = compileEpisode(ep, new Map());
+    const sc = c.scenes[0];
+    const at = (t: number) => (sampleEpisode(c, sc.start + t) as SceneFrame).actors;
+    return { line: sc.beats[1], at };
+  };
+
+  it('rocks and lifts the head of whoever is speaking, and nobody else', () => {
+    const { line, at } = talker();
+    const frames = Array.from({ length: 40 }, (_, i) => at(line.start + 0.3 + i * 0.05));
+    const tilts = frames.map((f) => f.find((a) => a.castId === 'a')!.headTilt ?? 0);
+    expect(Math.max(...tilts)).toBeGreaterThan(1.5);
+    expect(Math.min(...tilts)).toBeLessThan(-1.5);
+    expect(Math.max(...tilts.map(Math.abs))).toBeLessThanOrEqual(5);
+    expect(Math.max(...frames.map((f) => f.find((a) => a.castId === 'a')!.headLift ?? 0))).toBeGreaterThan(1);
+    for (const f of frames) expect(f.find((a) => a.castId === 'b')!.headTilt).toBeUndefined();
+    // Upright again once the line is well over, and before it starts.
+    expect(at(line.start - 0.5).find((a) => a.castId === 'a')!.headTilt).toBeUndefined();
+    expect(at(line.end + 0.5).find((a) => a.castId === 'a')!.headTilt).toBeUndefined();
+  });
+
+  it('glides: no jump from one video frame to the next, in or out of the line', () => {
+    const { line, at } = talker();
+    let last = 0;
+    let lastLift = 0;
+    for (let t = line.start - 0.4; t < line.end + 0.4; t += 1 / FPS) {
+      const a = at(t).find((x) => x.castId === 'a')!;
+      expect(Math.abs((a.headTilt ?? 0) - last)).toBeLessThan(2);
+      expect(Math.abs((a.headLift ?? 0) - lastLift)).toBeLessThan(1.2);
+      last = a.headTilt ?? 0;
+      lastLift = a.headLift ?? 0;
+    }
+  });
+
+  it('shuts a screaming mouth once the scream is over, and keeps the glare', () => {
+    const ep = normalizeEpisode(
+      {
+        cast: [{ name: 'A' }, { name: 'B' }],
+        scenes: [
+          {
+            blocking: [{ who: 'A', x: 500 }, { who: 'B', x: 1100 }],
+            beats: [
+              { who: 'A', text: 'WHAT DOES THAT EVEN MEAN?', mood: 'rage' },
+              { who: 'B', duration: 2 },
+              // A scream with no words holds for its own beat.
+              { who: 'A', mood: 'rage', duration: 1.5 },
+              { who: 'B', duration: 2, reactions: { A: 'rage' } },
+            ],
+          },
+        ],
+      },
+      '',
+    );
+    ep.titleCard = false;
+    const c = compileEpisode(ep, new Map());
+    const sc = c.scenes[0];
+    const face = (t: number) => (sampleEpisode(c, sc.start + t) as SceneFrame).actors.find((a) => a.castId === 'a')!.c;
+    const [line, wait, scream, react] = sc.beats;
+    expect(face(line.start + 0.3).mouth).toBe('shout');
+    expect(face(wait.start + 1)).toMatchObject({ mouth: 'frown', eyes: 'angry', brows: 'angry' });
+    expect(face(scream.start + 1.4).mouth).toBe('shout');
+    expect(face(react.start + 0.5).mouth).toBe('shout');
+    expect(face(react.start + 1.5).mouth).toBe('frown');
+  });
+
+  it('tips the whole head about the chin when drawn', () => {
+    const { line, at } = talker();
+    const a = at(line.start + 0.6).find((x) => x.castId === 'a')!;
+    const svg = renderToStaticMarkup(createElement(CharacterGroup, { c: a.c, headTilt: 4, headLift: 3 }));
+    expect(svg.match(/rotate\(4\.00 [\d.]+ [\d.]+\) translate\(0 -3\.0\) translate\(/g)!.length).toBeGreaterThanOrEqual(1);
+    expect(renderToStaticMarkup(createElement(CharacterGroup, { c: a.c }))).not.toContain('rotate(4.00');
   });
 });
 

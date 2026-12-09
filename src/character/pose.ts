@@ -28,9 +28,12 @@ const TAU = Math.PI * 2;
 
 type Bend = 'out' | 'down';
 
+/** A posed arm is two stiff pieces, upper arm and forearm, with a round elbow; an arm at rest stays one soft curve. */
+const CRISP = 0.5;
+
 /**
- * An arm reaching from the shoulder to a hand target. Cut-out arms are one bent strip:
- * the elbow is the curve's control point, pushed `bend` arm-lengths off the straight line.
+ * An arm reaching from the shoulder to a hand target, bent at the elbow as far as it has to be to get there
+ * (and never less than `bend` arm-lengths off the straight line).
  */
 function reach(g: BodyGeo, side: -1 | 1, target: Pt, bend: number, dir: Bend, over = false): ArmState {
   const rest = armGeo(g, side);
@@ -53,7 +56,31 @@ function reach(g: BodyGeo, side: -1 | 1, target: Pt, bend: number, dir: Bend, ov
     nx = -nx;
     ny = -ny;
   }
-  return { side, start: s, ctrl: [mid[0] + nx * bend * len, mid[1] + ny * bend * len], end, hand, over };
+  // Upper arm and forearm are each half the arm: the nearer the hand, the further out the elbow.
+  const off = Math.max(Math.sqrt(Math.max(0, (len / 2) ** 2 - (vl / 2) ** 2)), bend * len * 0.5);
+  return { side, start: s, ctrl: [mid[0] + nx * off, mid[1] + ny * off], end, hand, over, crisp: CRISP };
+}
+
+/** Kids' heads are wider than their reach: a hand raised beside the head stays outside it. */
+function clearOfHead(g: BodyGeo, side: -1 | 1, [x, y]: Pt): Pt {
+  if (g.isAdult || y >= g.headCy + g.headRy * 0.7) return [x, y];
+  const edge = g.headCx + side * (g.headRx + g.handR + 6);
+  return [side * (x - edge) < 0 ? edge : x, y];
+}
+
+/**
+ * An arm posed joint by joint: the upper arm at `upper` degrees from the shoulder and the forearm at `fore`
+ * degrees from the elbow (0° hangs straight down, 90° points out sideways, 180° straight up). Moving `fore`
+ * alone swings the forearm while the upper arm holds still.
+ */
+function bent(g: BodyGeo, side: -1 | 1, upper: number, fore: number, r = 1): ArmState {
+  const s = armGeo(g, side).start;
+  const half = (dist(s, handPos(g, side)) / 2) * r;
+  const from = (p: Pt, deg: number): Pt => [p[0] + side * Math.sin((deg * Math.PI) / 180) * half, p[1] + Math.cos((deg * Math.PI) / 180) * half];
+  const elbow = from(s, upper);
+  const hand = clearOfHead(g, side, from(elbow, fore));
+  const d = dist(elbow, hand) || 1;
+  return { side, start: s, ctrl: elbow, end: lerpPt(hand, elbow, 8 / d), hand, over: false, crisp: CRISP };
 }
 
 /** Hand position from an angle at the shoulder: 0° hangs straight down, 90° points out sideways, 180° straight up. */
@@ -61,14 +88,7 @@ function swing(g: BodyGeo, side: -1 | 1, deg: number, r: number): Pt {
   const s = armGeo(g, side).start;
   const len = dist(s, handPos(g, side));
   const a = (deg * Math.PI) / 180;
-  let x = s[0] + side * Math.sin(a) * len * r;
-  const y = s[1] + Math.cos(a) * len * r;
-  // Kids' heads are wider than their reach: hands raised beside the head stay outside it.
-  if (!g.isAdult && y < g.headCy + g.headRy * 0.7) {
-    const edge = g.headCx + side * (g.headRx + g.handR + 6);
-    if (side * (x - edge) < 0) x = edge;
-  }
-  return [x, y];
+  return clearOfHead(g, side, [s[0] + side * Math.sin(a) * len * r, s[1] + Math.cos(a) * len * r]);
 }
 
 /**
@@ -83,21 +103,25 @@ export function poseArms(g: BodyGeo, gesture: GestureId, lead: -1 | 1, t: number
     const isLead = side === lead;
     switch (gesture) {
       case 'wave':
-        return isLead ? reach(g, side, swing(g, side, 140 + Math.sin(t * TAU * 2.4) * 16, 1), 0.15, 'down') : restArm(g, side);
+        // The upper arm holds out to the side and the forearm does the waving.
+        return isLead ? bent(g, side, 108, 166 + Math.sin(t * TAU * 2.4) * 26) : restArm(g, side);
       case 'point':
         return isLead ? reach(g, side, swing(g, side, 96, 1.12), 0.04, 'down') : restArm(g, side);
       case 'grab':
         return isLead ? reach(g, side, swing(g, side, 78, 1.15), 0.02, 'down') : restArm(g, side);
       case 'armsUp':
-        return reach(g, side, swing(g, side, 158 + Math.sin(t * TAU * 6 + side) * 4, 1.05), 0.12, 'out');
+        return bent(g, side, 148, 168 + Math.sin(t * TAU * 6 + side) * 7, 1.05);
       case 'flail': {
         const phase = side === 1 ? 0 : Math.PI;
-        return reach(g, side, swing(g, side, 135 + Math.sin(t * TAU * 4.5 + phase) * 35, 1.05), 0.18, 'out');
+        // The forearm whips along a beat behind the upper arm.
+        return bent(g, side, 122 + Math.sin(t * TAU * 4.5 + phase) * 20, 150 + Math.sin(t * TAU * 4.5 + phase - 1.3) * 46, 1.05);
       }
       case 'shrug':
-        return reach(g, side, swing(g, side, 72, 0.82), 0.32, 'down');
+        // Elbows in, forearms out to the sides, lifting a touch as it lands.
+        return bent(g, side, 26, 104 + Math.max(0, 1 - t * 3) * -16, 0.92);
       case 'fists':
-        return reach(g, side, swing(g, side, 122 + Math.sin(t * TAU * 8 + side) * 5, 0.72), 0.42, 'down');
+        // Elbows down, fists up beside the shoulders and shaking.
+        return bent(g, side, 58, 168 + Math.sin(t * TAU * 8 + side) * 8, 0.95);
       // Hand-to-face gestures are drawn over the head, with the elbow kept out to the side so the arm reads as one gentle bend.
       case 'facepalm':
         return isLead ? reach(g, side, [faceX(0.1, side), g.headCy + g.headRy * 0.14], 0.14, 'out', true) : restArm(g, side);
@@ -107,8 +131,8 @@ export function poseArms(g: BodyGeo, gesture: GestureId, lead: -1 | 1, t: number
         return reach(g, side, [g.cx + side * (g.hip + 4), g.torsoBottom - 26], 0.55, 'out');
       case 'explain': {
         if (!isLead) return restArm(g, side);
-        const bob = Math.sin(t * TAU * 2.2) * 8 + talk * 10;
-        return reach(g, side, swing(g, side, 62 + bob, 0.86), 0.26, 'down');
+        // The elbow stays by the body; the forearm beats time with the voice.
+        return bent(g, side, 24, 92 + Math.sin(t * TAU * 2.2) * 10 + talk * 16, 0.95);
       }
       case 'coverEars':
         return reach(g, side, [g.profile ? g.headCx : g.headCx + side * g.headRx * 0.96, g.headCy + g.headRy * 0.12], 0.3, 'out', true);
@@ -205,15 +229,21 @@ export function handOverArms(g: BodyGeo, toward: -1 | 1): ArmsPose {
   return [restArm(g, -1), reach(g, 1, target, toward === 1 ? 0.06 : 0.16, 'down')];
 }
 
+const smooth = (k: number) => k * k * (3 - 2 * k);
+
+/** Part-way from one arm pose to another. The elbow sets off first and the forearm follows it through. */
 function lerpArm(a: ArmState, b: ArmState, k: number): ArmState {
+  const lead = smooth(Math.min(1, k / 0.7));
+  const lag = smooth(Math.max(0, (k - 0.3) / 0.7));
   return {
     side: b.side,
     start: lerpPt(a.start, b.start, k),
-    ctrl: lerpPt(a.ctrl, b.ctrl, k),
-    end: lerpPt(a.end, b.end, k),
-    hand: lerpPt(a.hand, b.hand, k),
+    ctrl: lerpPt(a.ctrl, b.ctrl, lead),
+    end: lerpPt(a.end, b.end, lag),
+    hand: lerpPt(a.hand, b.hand, lag),
     over: k < 0.5 ? a.over : b.over,
     tilt: (b.tilt ?? 0) * k,
+    crisp: lerp(a.crisp ?? 0, b.crisp ?? 0, lead),
   };
 }
 

@@ -34,7 +34,7 @@ const HOP_PERIOD = 5 / POSE_FPS;
 const OFF_LEFT = -260;
 const OFF_RIGHT = SCENE_W + 260;
 const BASE_SCALE = 1.15;
-const GESTURE_BLEND = 0.12;
+const GESTURE_BLEND = 0.22;
 const RUN_SPEED = 880;
 const RUN_HOP = 3 / POSE_FPS;
 const SNEAK_SPEED = 190;
@@ -222,7 +222,8 @@ interface ActorTrack {
   rides: { t0: number; t1: number; vehicle: string; slot: number }[];
   holds: { t: number; item: string; color: string }[];
   handoffs: { t0: number; t1: number; toward: string }[];
-  moods: { t: number; mood: MoodId }[];
+  /** `until` is how long a scream that isn't speech keeps the mouth open. */
+  moods: { t: number; mood: MoodId; until?: number }[];
   gestures: { t0: number; t1: number; gesture: GestureId }[];
   actions: { t: number; t1: number; action: ActionId }[];
   talks: { t0: number; t1: number; beatId: string; lookAt?: string; mouth: MouthPose[] }[];
@@ -834,7 +835,7 @@ export function compileScene(scene: Scene, index: number, start: number, cast: M
     const who = beat.who ? tracks.get(beat.who) : undefined;
     const look = beat.who ? cast.get(beat.who)?.look : undefined;
     if (who && look) {
-      if (beat.mood) who.moods.push({ t, mood: beat.mood });
+      if (beat.mood) who.moods.push({ t, mood: beat.mood, until: end });
       if (beat.text?.trim()) {
         const env = clips.get(beat.id)?.env ?? syntheticEnvelope(beat.text, len);
         const mouth = mouthTrack(beat.text, env, len, POSE_FPS, ENV_FPS);
@@ -892,7 +893,7 @@ export function compileScene(scene: Scene, index: number, start: number, cast: M
         }
       }
     }
-    for (const [id, mood] of Object.entries(beat.reactions ?? {})) tracks.get(id)?.moods.push({ t, mood });
+    for (const [id, mood] of Object.entries(beat.reactions ?? {})) tracks.get(id)?.moods.push({ t, mood, until: Math.min(end, t + 1) });
     if (beat.weather) skies.push({ t, weather: beat.weather });
     if (beat.music) scores.push({ t, music: beat.music });
     if (beat.banner) banners.push({ t, text: beat.banner });
@@ -991,6 +992,9 @@ export interface ActorFrame {
   /** Walking side on: how far apart the legs are, -1 to 1. */
   stride?: number;
   talk: number;
+  /** The head riding on the voice: degrees it tips to one side, and how far it lifts off the shoulders (character units). */
+  headTilt?: number;
+  headLift?: number;
   mouth: MouthShape;
   blink: boolean;
   /** Crying, being sick: 0 for not, otherwise 1 and up, moving it along (tears glide from 1 to 5, vomit steps 1-4). */
@@ -1225,6 +1229,28 @@ function talkAt(tr: ActorTrack, t: number): MouthPose & { talk: ActorTrack['talk
   return { level: 0, shape: 'ah', talk: null };
 }
 
+/** How long a head takes to pick up a line and to settle after it. */
+const HEAD_EASE = 0.25;
+
+/**
+ * The head moves with the voice, as the show's do: it lifts on the loud bits and rocks from side to side through a line.
+ * Loudness is averaged over a few mouth poses, so the head glides while the mouth pops.
+ */
+function headAt(tr: ActorTrack, t: number): { headTilt: number; headLift: number } | null {
+  const tk = tr.talks.find((x) => t >= x.t0 - HEAD_EASE && t < x.t1 + HEAD_EASE);
+  if (!tk) return null;
+  const i = (t - tk.t0) * POSE_FPS;
+  const reach = HEAD_EASE * POSE_FPS;
+  let loud = 0;
+  for (let j = Math.ceil(i - reach); j < i + reach; j++) loud += Math.max(0, 1 - Math.abs(i - j) / reach) * (tk.mouth[j]?.level ?? 0);
+  loud /= reach;
+  // Every line rocks to its own rhythm.
+  const seed = [...tk.beatId].reduce((n, ch) => n + ch.charCodeAt(0), 0);
+  const dt = t - tk.t0;
+  const rock = Math.sin(dt * 4.4 + seed) * 0.65 + Math.sin(dt * 11.5 + seed * 2.3) * 0.35;
+  return { headTilt: 5 * Math.min(1, loud * 2.2) * rock, headLift: 5 * loud };
+}
+
 const aimAt = (tr: ActorTrack, t: number) => tr.aims.find((a) => t >= a.t0 && t < a.t1 + (a.punch ? 0 : GESTURE_BLEND));
 
 function gestureAt(tr: ActorTrack, t: number): { gesture: GestureId; t0: number; t1: number } | null {
@@ -1362,7 +1388,7 @@ export function scrollAt(sc: Pick<CompiledScene, 'travels'>, t: number): number 
   return off;
 }
 
-/** Blend a pose in and out over GESTURE_BLEND, cut-out quick. */
+/** Blend a pose in and out over GESTURE_BLEND: long enough to see the elbow lead and the forearm follow. */
 function blendIn(g: ReturnType<typeof getGeo>, target: ArmsPose, t: number, t0: number, t1: number): ArmsPose {
   const kin = Math.min(1, (t - t0) / GESTURE_BLEND);
   const kout = t > t1 ? 1 - (t - t1) / GESTURE_BLEND : 1;
@@ -1596,7 +1622,11 @@ function sampleActors(sc: CompiledScene, ep: CompiledEpisode, t: number, vehicle
     const tile = live.includes(tr) ? tileOf(sc.screen, live.indexOf(tr), live.length) : undefined;
     if (!ride && !place.visible && !tile) continue;
     const act = actionAt(tr, t);
-    const mood = act.vomit ? 'sick' : lastAt(tr.moods, t)?.mood ?? 'happy';
+    const spoken = talkAt(tr, t);
+    const { talk } = spoken;
+    const felt = lastAt(tr.moods, t);
+    // A scream is a noise: once the line or the beat that made it is over, the mouth shuts and the glare stays.
+    const mood = act.vomit ? 'sick' : felt?.mood === 'rage' && !talk && t >= (felt.until ?? 0) ? 'angry' : felt?.mood ?? 'happy';
     const prop = holdAt(tr, member.look, t);
     // A transformation shows what they're turning into on every other pose.
     const morph = tr.morphs.find((m) => t >= m.t0 && t < m.t1);
@@ -1605,8 +1635,6 @@ function sampleActors(sc: CompiledScene, ep: CompiledEpisode, t: number, vehicle
     const c = withHeld(withMood(flicker && morph.look ? morph.look : member.look, mood), prop.item, prop.color);
     const g0 = getGeo(c.body, c.headShape);
     const gs = gestureAt(tr, t);
-    const spoken = talkAt(tr, t);
-    const { talk } = spoken;
     let { level, shape } = spoken;
     if (act.vomit) [level, shape] = [1, 'ah'];
     else if (!talk && gs?.gesture === 'eat') [level, shape] = [Math.floor((t - gs.t0) * 6 + 1e-6) % 2 ? 0.5 : 0, 'oh'];
@@ -1733,6 +1761,7 @@ function sampleActors(sc: CompiledScene, ep: CompiledEpisode, t: number, vehicle
       ...(view !== 'front' ? { view } : {}),
       ...(walking && view === 'side' ? { stride } : {}),
       talk: level,
+      ...headAt(tr, t),
       mouth: shape,
       blink,
       tears: mood === 'cry' ? drip : 0,
@@ -1741,7 +1770,7 @@ function sampleActors(sc: CompiledScene, ep: CompiledEpisode, t: number, vehicle
       gazeY: gaze.y,
       arms,
       // Sobbing shakes the shoulders.
-      lift: hop * (place.run ? 34 : place.sneak ? 10 : 26) + act.lift + level * 3 + raise + (mood === 'cry' ? 4 * Math.sin(t * Math.PI * 3) ** 2 : 0) + (form === 'bat' ? 150 + (Math.floor(t * 6 + 1e-6) % 2) * 22 : 0),
+      lift: hop * (place.run ? 34 : place.sneak ? 10 : 26) + act.lift + raise + (mood === 'cry' ? 4 * Math.sin(t * Math.PI * 3) ** 2 : 0) + (form === 'bat' ? 150 + (Math.floor(t * 6 + 1e-6) % 2) * 22 : 0),
       rotate: sit.lie ? -90 * sit.lie : act.rotate || lean,
       squash: act.squash,
       jitter: act.jitter,

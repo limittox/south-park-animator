@@ -31,6 +31,9 @@ export interface CharacterProps {
   c: CharacterState;
   /** Mouth openness while talking, 0..1. */
   talk?: number;
+  /** The head tipped to one side (degrees, about the chin) and lifted off the shoulders, as it is while talking. */
+  headTilt?: number;
+  headLift?: number;
   /** The shape the mouth makes while it's open. */
   mouthShape?: MouthShape;
   /** Three-quarter turn, -1 (facing the viewer's left) to 1 (right). The face slides across the head, like the show. */
@@ -55,7 +58,7 @@ export interface CharacterProps {
 }
 
 /** A whole character as an SVG <g>, in character coordinates (ground at y = 480). */
-export const CharacterGroup = memo(function CharacterGroup({ c, talk = 0, mouthShape, turn = 0, view = 'front', stride, arms: pose, blink = false, gazeX = 0, gazeY = 0, tears = 0, vomit = 0, hipY, onPartClick }: CharacterProps) {
+export const CharacterGroup = memo(function CharacterGroup({ c, talk = 0, headTilt = 0, headLift = 0, mouthShape, turn = 0, view = 'front', stride, arms: pose, blink = false, gazeX = 0, gazeY = 0, tears = 0, vomit = 0, hipY, onPartClick }: CharacterProps) {
   const rawId = useId();
   const prefix = 'c' + rawId.replace(/[^a-zA-Z0-9]/g, '');
   let counter = 0;
@@ -113,7 +116,8 @@ export const CharacterGroup = memo(function CharacterGroup({ c, talk = 0, mouthS
 
   const sx = g.headRx / HEAD_RX;
   const sy = g.headRy / HEAD_RY;
-  const headT = `translate(${g.headCx} ${g.headCy}) scale(${sx} ${sy})`;
+  const nod = headTilt || headLift ? `rotate(${headTilt.toFixed(2)} ${g.headCx} ${(g.headCy + g.headRy * 0.85).toFixed(1)}) translate(0 ${(-headLift).toFixed(1)}) ` : '';
+  const headT = `${nod}translate(${g.headCx} ${g.headCy}) scale(${sx} ${sy})`;
 
   const hatT = hatDrop ? `translate(0 ${hatDrop})` : undefined;
 
@@ -158,8 +162,8 @@ export const CharacterGroup = memo(function CharacterGroup({ c, talk = 0, mouthS
   const armStrip = (a: ArmState) => (
     <g key={a.side}>
       {/* Bare arms start under the short sleeve, or their round end pokes out above the shoulder. */}
-      <path d={top.sleeves === 'short' ? armPath(a, 0.4) : armPath(a)} fill="none" stroke={armBase} strokeWidth={g.armW} strokeLinecap="round" />
-      {top.sleeves === 'short' && <path d={armPath(a, 0, 0.5)} fill="none" stroke={sleeveColor} strokeWidth={g.armW + 1} strokeLinecap="butt" />}
+      <path d={top.sleeves === 'short' ? armPath(a, 0.4) : armPath(a)} fill="none" stroke={armBase} strokeWidth={g.armW} strokeLinecap="round" strokeLinejoin="round" />
+      {top.sleeves === 'short' && <path d={armPath(a, 0, 0.5)} fill="none" stroke={sleeveColor} strokeWidth={g.armW + 1} strokeLinecap="butt" strokeLinejoin="round" />}
       {top.sleeves === 'short' && <circle cx={a.start[0]} cy={a.start[1]} r={(g.armW + 1) / 2} fill={sleeveColor} />}
       {isRest(armG, a) && (
         <path d={armPath(a, 0.6, 0.92)} transform={`translate(${-a.side * g.armW * 0.42} 0)`} fill="none" stroke={O} strokeWidth={2.4} strokeLinecap="round" />

@@ -347,8 +347,11 @@ export type Pt = [number, number];
 export interface ArmGeo {
   side: -1 | 1;
   start: Pt;
+  /** The elbow: the arm bends toward it. */
   ctrl: Pt;
   end: Pt;
+  /** How much of the upper arm and of the forearm is straight, 0..1. 0 is one soft curve; more gives two stiff pieces with a round elbow. */
+  crisp?: number;
 }
 
 export function armGeo(g: BodyGeo, side: -1 | 1): ArmGeo {
@@ -375,6 +378,22 @@ export function quadAt(a: ArmGeo, t: number): Pt {
 
 /** The [0, t] piece of the arm curve, as an SVG path. */
 export function armPath(a: ArmGeo, t0 = 0, t1 = 1): string {
+  if (a.crisp) {
+    // Straight out from the shoulder and straight in to the hand, with the corner at the elbow rounded off.
+    const k = Math.min(a.crisp, 0.9);
+    const mix = (p: Pt, q: Pt, u: number): Pt => [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u];
+    const corner: ArmGeo = { side: a.side, start: mix(a.start, a.ctrl, k), ctrl: a.ctrl, end: mix(a.end, a.ctrl, k) };
+    const at = (t: number): Pt => {
+      const u = t < 0.5 ? t * 2 : (1 - t) * 2;
+      if (u < k) return mix(t < 0.5 ? a.start : a.end, a.ctrl, u);
+      const s = ((u - k) / (1 - k)) * 0.5;
+      return quadAt(corner, t < 0.5 ? s : 1 - s);
+    };
+    const steps = 14;
+    return Array.from({ length: steps + 1 }, (_, i) => at(t0 + ((t1 - t0) * i) / steps))
+      .map((p, i) => `${i ? 'L' : 'M'} ${p[0].toFixed(1)} ${p[1].toFixed(1)}`)
+      .join(' ');
+  }
   // de Casteljau split, twice.
   const split = (p0: Pt, p1: Pt, p2: Pt, t: number): [Pt, Pt, Pt, Pt, Pt] => {
     const l: Pt = [p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t];
