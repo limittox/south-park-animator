@@ -126,9 +126,9 @@ export interface EditResult {
 }
 
 function castForPrompt(cast: CastMember[]) {
-  return cast.map(({ id, name, aliases, bio, look, voice }) => {
+  return cast.map(({ id, name, aliases, bio, look, voice, creature }) => {
     const { photoFace: _p, usePhotoFace: _u, ...rest } = look;
-    return { id, name, aliases, bio, voice, look: rest };
+    return { id, name, aliases, bio, voice, look: rest, ...(creature ? { creature } : {}) };
   });
 }
 

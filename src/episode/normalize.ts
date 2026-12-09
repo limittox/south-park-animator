@@ -170,6 +170,7 @@ export function normalizeCastMember(input: unknown, taken: Set<string>): CastMem
   const look = normalizeLook(input.look, stockCharacter(name, adult));
   const kid = isKidBody(look.body);
   const aliases = Array.isArray(input.aliases) ? input.aliases.map((a) => str(a, 60)).filter((a): a is string => !!a).slice(0, 8) : [];
+  const creature = formId(input.creature);
   return {
     id,
     name,
@@ -177,6 +178,7 @@ export function normalizeCastMember(input: unknown, taken: Set<string>): CastMem
     bio,
     look: { ...look, name },
     voice: normalizeVoice(input.voice, kid ? DEFAULT_KID_VOICE : DEFAULT_ADULT_VOICE),
+    ...(creature ? { creature } : {}),
   };
 }
 
@@ -444,7 +446,7 @@ export function propId(v: unknown): string | undefined {
   return hit?.id ?? items.find((i) => i.id === s.replace(/s$/, '') || i.id === s.replace(/es$/, ''))?.id;
 }
 
-const FORM_ALIASES: Record<string, string> = { chicken: 'hen', bird: 'hen', rooster: 'hen', toad: 'frog', mouse: 'hamster', rat: 'hamster', puppy: 'dog', kitten: 'cat' };
+export const FORM_ALIASES: Record<string, string> = { chicken: 'hen', bird: 'hen', rooster: 'hen', toad: 'frog', mouse: 'hamster', rat: 'hamster', puppy: 'dog', kitten: 'cat', gator: 'alligator', crocodile: 'alligator', croc: 'alligator' };
 
 /** A creature someone can turn into: a sidekick id, name or everyday word for it. */
 export function formId(v: unknown): string | undefined {

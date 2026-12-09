@@ -3,7 +3,7 @@ import type { ActionId, Beat, BurstId, CastMember, CrowdReaction, Episode, Gestu
 import { getGeo, GROUND_Y, seatedGeo, sideGeo } from '../character/geometry';
 import { aimArms, danceArms, handOverArms, hugArms, lerpArms, poseArms, restArms, runArms, sneakArms, throwArms, walkArms, type ArmsPose } from '../character/pose';
 import { MOODS } from '../character/parts/face';
-import { GUN_MUZZLE, HELD } from '../character/parts/held';
+import { creatureSize, GUN_MUZZLE, HELD } from '../character/parts/held';
 import { getScene, SCENE_H, SCENE_W } from '../scenes/backgrounds';
 import { kitGroundY } from '../sets/kit';
 import { getVehicleDef } from '../sets/vehicles';
@@ -455,7 +455,7 @@ export function compileScene(scene: Scene, index: number, start: number, cast: M
         throws: [],
         aims: [],
         screens: b?.screen ? [{ t: -1, on: true }] : [],
-        forms: [],
+        forms: member.creature ? [{ t: -1, form: member.creature }] : [],
         morphs: [],
         right,
         blinks: [],
@@ -1234,9 +1234,10 @@ const HEAD_EASE = 0.25;
 
 /**
  * The head moves with the voice, as the show's do: it lifts on the loud bits and rocks from side to side through a line.
- * Loudness is averaged over a few mouth poses, so the head glides while the mouth pops.
+ * The body goes with it, a little and a moment later: `sway` is degrees it leans, `rise` how far it lifts.
+ * Loudness is averaged over a few mouth poses, so it all glides while the mouth pops.
  */
-function headAt(tr: ActorTrack, t: number): { headTilt: number; headLift: number } | null {
+function headAt(tr: ActorTrack, t: number): { headTilt: number; headLift: number; sway: number; rise: number } | null {
   const tk = tr.talks.find((x) => t >= x.t0 - HEAD_EASE && t < x.t1 + HEAD_EASE);
   if (!tk) return null;
   const i = (t - tk.t0) * POSE_FPS;
@@ -1248,7 +1249,8 @@ function headAt(tr: ActorTrack, t: number): { headTilt: number; headLift: number
   const seed = [...tk.beatId].reduce((n, ch) => n + ch.charCodeAt(0), 0);
   const dt = t - tk.t0;
   const rock = Math.sin(dt * 4.4 + seed) * 0.65 + Math.sin(dt * 11.5 + seed * 2.3) * 0.35;
-  return { headTilt: 5 * Math.min(1, loud * 2.2) * rock, headLift: 5 * loud };
+  const live = Math.min(1, loud * 2.2);
+  return { headTilt: 5 * live * rock, headLift: 5 * loud, sway: 1.3 * live * Math.sin((dt - 0.15) * 4.4 + seed), rise: 2 * loud };
 }
 
 const aimAt = (tr: ActorTrack, t: number) => tr.aims.find((a) => t >= a.t0 && t < a.t1 + (a.punch ? 0 : GESTURE_BLEND));
@@ -1299,9 +1301,14 @@ function actionAt(tr: ActorTrack, t: number) {
   return { lift, rotate, squash, jitter, dance, vomit };
 }
 
-function headBox(af: Pick<ActorFrame, 'x' | 'y' | 'scale' | 'c' | 'lift' | 'hipY' | 'rotate'>) {
+function headBox(af: Pick<ActorFrame, 'x' | 'y' | 'scale' | 'c' | 'lift' | 'hipY' | 'rotate'> & { form?: string }) {
   const g = seatedGeo(getGeo(af.c.body, af.c.headShape), af.hipY);
   const y = af.y - af.lift * af.scale;
+  // An animal is all there is to frame: the whole of it, low to the ground.
+  if (af.form) {
+    const s = af.scale * creatureSize(af.form);
+    return { cx: af.x, cy: y - 40 * s, r: 48 * s, top: y - 90 * s };
+  }
   // Flat on their back, the head is out to the side of the feet.
   if (af.rotate <= -45) {
     const r = Math.max(g.headRx, g.headRy) * af.scale;
@@ -1748,6 +1755,9 @@ function sampleActors(sc: CompiledScene, ep: CompiledEpisode, t: number, vehicle
     const blink = !talk && mood !== 'love' && tr.blinks.some((b) => t >= b && t < b + 0.13);
     // Runners lean into it, and so does anyone creeping along, hugging or being sick.
     const lean = walking ? place.dir * (place.run ? 7 : place.sneak ? 5 : 0) : (hug ? lookDir * 5 : 0) + (act.vomit ? (lookDir || 1) * 10 : 0);
+    // Talking rocks the whole body a touch, the same way as the head. Not in a car window or on a screen, where only the head shows.
+    const voice = headAt(tr, t);
+    const sway = voice && !ride && !tile ? (flip ? -1 : 1) * voice.sway : 0;
     const drip = 1 + ((t * 6) % 4);
     out.push({
       castId: tr.castId,
@@ -1761,7 +1771,7 @@ function sampleActors(sc: CompiledScene, ep: CompiledEpisode, t: number, vehicle
       ...(view !== 'front' ? { view } : {}),
       ...(walking && view === 'side' ? { stride } : {}),
       talk: level,
-      ...headAt(tr, t),
+      ...(voice ? { headTilt: voice.headTilt, headLift: voice.headLift } : {}),
       mouth: shape,
       blink,
       tears: mood === 'cry' ? drip : 0,
@@ -1770,8 +1780,8 @@ function sampleActors(sc: CompiledScene, ep: CompiledEpisode, t: number, vehicle
       gazeY: gaze.y,
       arms,
       // Sobbing shakes the shoulders.
-      lift: hop * (place.run ? 34 : place.sneak ? 10 : 26) + act.lift + raise + (mood === 'cry' ? 4 * Math.sin(t * Math.PI * 3) ** 2 : 0) + (form === 'bat' ? 150 + (Math.floor(t * 6 + 1e-6) % 2) * 22 : 0),
-      rotate: sit.lie ? -90 * sit.lie : act.rotate || lean,
+      lift: hop * (place.run ? 34 : place.sneak ? 10 : 26) + act.lift + raise + (voice?.rise ?? 0) + (mood === 'cry' ? 4 * Math.sin(t * Math.PI * 3) ** 2 : 0) + (form === 'bat' ? 150 + (Math.floor(t * 6 + 1e-6) % 2) * 22 : 0),
+      rotate: sit.lie ? -90 * sit.lie : act.rotate || lean + sway,
       squash: act.squash,
       jitter: act.jitter,
       depth: tr.depth,

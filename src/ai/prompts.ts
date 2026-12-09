@@ -130,6 +130,7 @@ Read the script and design every character who speaks or appears, using ONLY the
 - Make the cast easy to tell apart at a glance: different hats, hair, coat colours and silhouettes. Kids in this town wear winter gear outdoors (beanies, pom hats, puffy coats, mittens).
 - Match age: children use kid/husky/skinny bodies, grown-ups adult/dadbod/buff/lanky.
 - "held" is what they carry in EVERY scene, so it is "none" for almost everyone. Use it only for a prop that is part of who they are (an old man's cane, a reporter's microphone). Anything the script has them pick up, pull out or use in a scene (a gun, a phone, money, a sign) is the director's job, not yours: leave it out, or they will carry it through the whole episode.
+- Animals: an animal that does things of its own in the script (an alligator that follows people, a dog that runs off with the sausages) is a cast member. Name it as the script does ("Alligator") and set "creature" to one of: ${SIDEKICKS.filter((s) => s.id !== 'none').map((s) => s.id).join(', ')}. It is drawn as that animal in every scene; give it a plain look and a voice anyway. A pet that only goes everywhere with its owner is the owner's "sidekick" instead.
 - Use expressive but default-friendly faces: most characters should have "classic" eyes and a neutral mouth (smile/flat), because moods are animated on top.
 - Voices: pick a voice id that suits the character. Kids in this style are adult voices sped up and pitched up, so give kids pitch +3 to +6 semitones and adults -2 to +1. tempo is 0.9 to 1.15. "style" is a short standing acting note: age, attitude, accent ("a whiny, entitled nine-year-old boy", "a weary, monotone middle-aged teacher").
 
@@ -143,7 +144,8 @@ Reply with one JSON object, no prose:
       "aliases": ["other spellings or titles the script uses"],
       "bio": "one line: who they are",
       "look": { "body": "...", "headShape": "...", "skin": "#hex", "eyes": "...", "brows": "...", "mouth": "...", "nose": "...", "faceDetail": "...", "facialHair": "...", "hair": "...", "hairColor": "#hex", "top": "...", "topColor": "#hex", "bottom": "...", "bottomColor": "#hex", "shoes": "...", "shoesColor": "#hex", "neck": "...", "neckColor": "#hex", "hat": "...", "hatColor": "#hex", "glasses": "...", "glassesColor": "#hex", "faceGear": "...", "held": "...", "heldColor": "#hex", "sidekick": "..." },
-      "voice": { "voice": "voice id", "pitch": 4, "tempo": 1.0, "style": "..." }
+      "voice": { "voice": "voice id", "pitch": 4, "tempo": 1.0, "style": "..." },
+      "creature": "ONLY when this character is an animal: the creature id; leave out for people"
     }
   ]
 }`;
@@ -261,6 +263,7 @@ STAGE BUSINESS
 - Smoke and fire: "burst" puts smoke, fire or an explosion on someone or something, or at x. Pair an explosion with "sfx": "explosion" and "effect": "flash".
 - A character's "look" takes "signText" for the words on their protest sign, and "sidekick" for a pet that goes everywhere with them.
 - Things on their own: "drift" sends a prop across the stage with nobody holding it, like litter on the wind.
+- Animals: an animal that does things in the script (follows someone, walks past, gets in the car) is a cast member like any other, drawn as the animal. Put it in "blocking" and move it with the ordinary moves, using its name as "who". Never use "becomes" or a "sidekick" for it.
 - Transformations: "becomes" flickers "who" into another character or a creature in a puff of smoke. A creature stays one for the rest of the scene.
 - Vehicles: list them in the scene's "vehicles". They drive with the same moves, using the vehicle id as "who": "enter" drives in and parks at x (vehicles face right and come from the left; give the vehicle "flip": true, or the move a "side", to come from the right), "walk" drives to x, "exit" drives off with everyone inside. Blocking "in" starts someone inside (the first one in is the driver); "getIn" walks someone to the door and in ("on": vehicle id), "getOut" lets them out next to it. A vehicle in "lane": "front" passes in front of everyone, like the school bus pulling up at the bus stop and hiding the kids; "back" (default) parks behind the front row. A car is about 780 wide, the bus 1320, the ambulance, truck, speedboat and helicopter about 880. The speedboat belongs on "water" or "dock" ground. The helicopter flies between stops: it comes in high, lands where it stops and takes off again to leave.
 

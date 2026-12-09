@@ -29,6 +29,8 @@ export interface CastMember {
   bio: string;
   look: CharacterState;
   voice: VoiceSpec;
+  /** An animal rather than a person: a creature id (the sidekick list). They are drawn as it in every scene, and move like anyone else. */
+  creature?: string;
 }
 
 export interface VoiceSpec {

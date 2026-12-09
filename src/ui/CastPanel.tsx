@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { CastMember, Episode } from '../episode/types';
 import { CharacterSvg } from '../character/Character';
+import { SIDEKICKS } from '../character/parts/held';
 import { getGeo } from '../character/geometry';
 import { normalizeCastMember, isKidBody, DEFAULT_ADULT_VOICE, DEFAULT_KID_VOICE } from '../episode/normalize';
 import { randomCharacter } from '../lib/random';
@@ -101,6 +102,17 @@ function CastCard({ m, episode, settings, voices, onChange, onRemove, inUse }: {
           <label className="field">
             <span className="lbl">Who they are</span>
             <input value={m.bio} onChange={(e) => onChange({ ...m, bio: e.target.value }, `bio-${m.id}`)} />
+          </label>
+          <label className="field">
+            <span className="lbl">Person or animal</span>
+            <select value={m.creature ?? ''} onChange={(e) => onChange({ ...m, creature: e.target.value || undefined })} title="An animal is drawn as that animal in every scene and moves like anyone else">
+              <option value="">Person</option>
+              {SIDEKICKS.filter((s) => s.id !== 'none').map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
           </label>
 
           <h4>Voice</h4>

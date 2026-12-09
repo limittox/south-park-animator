@@ -433,6 +433,16 @@ function vehicleBeat(text: string, subjects: string[], group: string | null, sce
     for (const s of subjects) scene.riders.set(s, v.id);
     return { moves: [{ who: v.id, kind: 'enter', x: 800 }], ...(subjects[0] ? { who: subjects[0] } : {}), ...(type === 'ambulance' ? { sfx: 'siren' } : {}) };
   }
+  // "Jason sits inside a car.": it is parked there with them in it.
+  if (type && subjects.length && /\b(?:sits?|sitting|waits?|waiting)\s+(?:\w+\s+)?(?:in|inside)\s+(?:the|an?|his|her|their)\b/i.test(text)) {
+    let v = find();
+    if (!v) {
+      v = { id: `${type}-${scene.vehicles.length + 1}`, type, x: 800, offstage: false };
+      scene.vehicles.push(v);
+    }
+    for (const s of subjects) scene.riders.set(s, v.id);
+    return { who: subjects[0] };
+  }
   const leaving = /\b(drives? (off|away)|pulls? away|(?:speeds?|flies|sails?|roars?|races?) (off|away)|zooms? off|takes? off|lifts? off|leaves)\b/i.test(text);
   if (leaving && (type || subjects.some(riding) || (!subjects.length && scene.vehicles.length))) {
     const v = (subjects[0] && scene.riders.get(subjects[0])) || find()?.id || vehicleOf(subjects[0] ?? '');
@@ -449,6 +459,16 @@ function vehicleBeat(text: string, subjects: string[], group: string | null, sce
 }
 
 /** Turn plain-English stage directions into moves and actions where we can recognise them. */
+/** The words that open a sentence after "the" or "a": "A large alligator follows them." */
+const SENTENCE_SUBJECT = /(?:^|[.!?]\s+)(?:the|an?)\s+((?:[a-z-]+\s+){0,2}[a-z-]+)\b/gi;
+/** An animal that can be in the cast. A chicken or a fish is usually dinner, so those stay props. */
+const animalId = (word?: string) => (word && !propId(word) ? formId(word) : undefined);
+
+/** An animal in the cast goes by its name however the script writes it: "a large alligator" is Alligator. */
+function nameAnimals(line: string, known: string[]): string {
+  return known.filter((n) => animalId(n)).reduce((l, name) => l.replace(new RegExp(`\\b((?:the|an?)\\s+)(?:[a-z-]+\\s+){0,2}?${name.toLowerCase()}\\b`, 'gi'), (_m, the: string) => the + name), line);
+}
+
 function actionBeat(direction: string, known: string[], scene: RawScene, looks: LookNotes): RawBeat | null {
   const written = SIGN_QUOTED.exec(direction);
   const plain = written ? direction.replace(written[0], written[2]) : direction;
@@ -456,7 +476,7 @@ function actionBeat(direction: string, known: string[], scene: RawScene, looks: 
   // A headline isn't something happening on stage either, and the names in it aren't people in the scene.
   const headline = NEWS_READS.exec(plain)?.[1] ?? (NEWS_GONE.test(plain) ? 'none' : undefined);
   const caption = headline ? undefined : captionIn(plain);
-  const line = capitalizeRoles(caption || headline ? plain.replace(caption ?? headline ?? '', '') : plain, known);
+  const line = nameAnimals(capitalizeRoles(caption || headline ? plain.replace(caption ?? headline ?? '', '') : plain, known), known);
   // Subjects in the order the direction names them: "Dex hands the money to Priya". Names count as written, a word
   // at a time ("Stan", "STAN", "TV Anchor"): not the word "phone" for a character called Phone, and not "Stan's living room".
   const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -524,7 +544,7 @@ function actionBeat(direction: string, known: string[], scene: RawScene, looks: 
     beat.moves = subjects.map((s) => ({ who: s, kind: 'vanish' }));
   } else if (/\b(appears?|pops? up|materiali[sz]es?)\b/i.test(text)) {
     beat.moves = subjects.map((s) => ({ who: s, kind: 'appear' }));
-  } else if (object && /\b(?:walks?|runs?|goes|moves?|steps?|rushes|races?|dashes|sneaks?|creeps?|tiptoes?)\s+(?:\w+\s+)?(?:to|toward|towards|behind|up on)\b|\bapproach(?:es)?\b/i.test(text)) {
+  } else if (object && /\b(?:walks?|runs?|goes|moves?|steps?|rushes|races?|dashes|sneaks?|creeps?|tiptoes?)\s+(?:\w+\s+)?(?:to|toward|towards|behind|past|up on)\b|\bapproach(?:es)?\b/i.test(text)) {
     beat.moves = [{ who, kind: 'approach', on: object, ...pace }];
   } else if (sneak) {
     beat.moves = subjects.map((s) => ({ who: s, kind: 'walk', sneak }));
@@ -702,6 +722,20 @@ export function parseScript(script: string): Episode {
     const clean = name && !HEADING.test(line) && !TITLE.test(line) ? titleCase(cleanName(name)) : '';
     if (clean && !speakers.includes(clean)) speakers.push(clean);
   });
+  // An animal that opens a sentence is doing something of its own, so it joins the cast, drawn as the animal.
+  // Not somebody's pet, which goes around with its owner, and not a character who talks.
+  const pets = new Set(lines.map((l) => formId(PET.exec(l)?.[1])));
+  const animals = new Map<string, string>();
+  for (const raw of lines) {
+    if (COLON_LINE.test(raw) || HEADING.test(raw) || TITLE.test(raw)) continue;
+    for (const m of raw.matchAll(SENTENCE_SUBJECT)) {
+      const word = m[1].split(/\s+/).find((w) => animalId(w));
+      const id = animalId(word);
+      const name = word && titleCase(word.toUpperCase());
+      if (name && id && !pets.has(id) && !speakers.includes(name)) animals.set(name, id);
+    }
+  }
+  speakers.push(...animals.keys());
 
   const addLine = (rawName: string, delivery: string | undefined, text: string) => {
     if (!scene) scene = fresh();
@@ -806,6 +840,8 @@ export function parseScript(script: string): Episode {
     if (!sentences.length) continue;
     if (!scene) scene = fresh();
     if (!scene.description) scene.description = text;
+    // An animal a direction mentions is in the scene, whatever it's doing there.
+    for (const a of animals.keys()) if (new RegExp(`\\b${a}\\b`, 'i').test(text) && !scene.people.includes(a)) scene.people.push(a);
     const known = [...new Set([...speakers, ...allNames, ...scene.people])];
     for (const sentence of sentences) {
       const b = actionBeat(sentence, known, scene, looks);
@@ -950,9 +986,14 @@ export function parseScript(script: string): Episode {
     }
   }
 
+  for (const name of animals.keys()) if (scenes.some((s) => s.blocking.some((b) => b.who === name))) allNames.push(name);
   const raw = {
     title: title || (scenes[0]?.title ? `The ${scenes[0].title} Incident` : 'Untitled Episode'),
-    cast: allNames.map((name) => ({ name, bio: looksAdult(name) ? 'a grown-up in town' : 'a kid in town', ...(looks.has(name) ? { look: looks.get(name) } : {}) })),
+    cast: allNames.map((name) => ({
+      name,
+      ...(animals.has(name) ? { bio: `the ${name.toLowerCase()}`, creature: animals.get(name) } : { bio: looksAdult(name) ? 'a grown-up in town' : 'a kid in town' }),
+      ...(looks.has(name) ? { look: looks.get(name) } : {}),
+    })),
     scenes: scenes.map(({ people: _p, offscreen: _o, riders: _r, ...rest }) => rest),
   };
   return normalizeEpisode(raw, script);

@@ -1,7 +1,7 @@
 import type { ItemBase, Render, RenderCtx } from '../../types';
 import { accent, inkOn, shade } from '../../lib/color';
 import { handPos } from '../geometry';
-import { dots, ink, O, pale, PartText, scallop, starPath } from './common';
+import { dots, edge, ink, O, pale, PartText, scallop, starPath } from './common';
 
 export interface HeldDef extends ItemBase {
   render?: Render;
@@ -1139,7 +1139,15 @@ export const HELD: HeldDef[] = [
 
 export interface SidekickDef extends ItemBase {
   render?: Render;
+  /** How many times bigger than the pet it is when it's a character of its own (1.7 unless given). */
+  grown?: number;
+  /** Where its face is from the spot it stands on, in drawing units: what shows in a car window, and what a close-up frames. */
+  face?: [number, number];
 }
+
+/** Creatures are drawn facing the viewer's left. As characters they're bigger than as pets. */
+export const creatureSize = (id?: string): number => SIDEKICKS.find((s) => s.id === id)?.grown ?? 1.7;
+export const creatureFace = (id?: string): [number, number] => SIDEKICKS.find((s) => s.id === id)?.face ?? [0, -40];
 
 /** Sidekicks stand on the ground to the character's right (viewer's left). */
 const spot = (c: RenderCtx) => ({ x: c.g.cx - 186, y: 480 });
@@ -1503,6 +1511,51 @@ export const SIDEKICKS: SidekickDef[] = [
           <circle cx={x - 26} cy={y - 76} r={4} fill={O} />
           <circle cx={x + 26} cy={y - 76} r={4} fill={O} />
           <path d={`M ${x - 34} ${y - 36} Q ${x} ${y - 16} ${x + 34} ${y - 36}`} fill="none" stroke={O} strokeWidth={3.5} />
+        </g>
+      );
+    },
+  },
+  {
+    id: 'alligator',
+    name: 'Alligator',
+    quip: 'Is not following you. Is simply going the same way, slowly, with its mouth open.',
+    defaultColor: '#5b9440',
+    grown: 2.6,
+    face: [-78, -40],
+    render: (c) => {
+      const { x, y } = spot(c);
+      const dark = shade(c.color, -0.28);
+      const belly = '#d9e2a0';
+      const leg = (lx: number) => (
+        <g key={lx}>
+          <path d={`M ${lx - 9} ${y - 20} L ${lx - 13} ${y - 5} Q ${lx - 13} ${y} ${lx - 7} ${y} L ${lx + 11} ${y} Q ${lx + 13} ${y - 6} ${lx + 9} ${y - 20} Z`} {...f(dark)} />
+          <path d={`M ${lx - 9} ${y} v -4 M ${lx - 2} ${y} v -4 M ${lx + 5} ${y} v -4`} stroke="#fff" strokeWidth={2} strokeLinecap="round" />
+        </g>
+      );
+      return (
+        <g>
+          {/* Tail, out behind and tapering to a point. */}
+          <path d={`M ${x + 52} ${y - 40} Q ${x + 96} ${y - 34} ${x + 128} ${y - 8} Q ${x + 92} ${y - 6} ${x + 52} ${y - 10} Z`} {...f(c.color)} />
+          {[66, 82, 98].map((dx) => (
+            <path key={dx} d={`M ${x + dx - 6} ${y - 37 + (dx - 66) * 0.42} l 7 -9 l 6 11 Z`} {...f(dark)} strokeWidth={2} />
+          ))}
+          {leg(x + 40)}
+          {leg(x - 34)}
+          {/* Body, with a pale belly along the bottom. */}
+          <path d={`M ${x - 58} ${y - 44} Q ${x} ${y - 58} ${x + 60} ${y - 42} Q ${x + 70} ${y - 26} ${x + 60} ${y - 10} L ${x - 58} ${y - 10} Z`} {...f(c.color)} />
+          <path d={`M ${x - 58} ${y - 20} L ${x + 64} ${y - 20} Q ${x + 66} ${y - 14} ${x + 60} ${y - 10} L ${x - 58} ${y - 10} Z`} fill={belly} />
+          <path d={`M ${x - 58} ${y - 44} Q ${x} ${y - 58} ${x + 60} ${y - 42} Q ${x + 70} ${y - 26} ${x + 60} ${y - 10} L ${x - 58} ${y - 10}`} {...edge} />
+          {[-40, -22, -4, 14, 32, 50].map((dx) => (
+            <path key={dx} d={`M ${x + dx - 7} ${y - 49 + Math.abs(dx) * 0.06} l 7 -10 l 7 10 Z`} {...f(dark)} strokeWidth={2} />
+          ))}
+          {/* Head: a long flat snout, an eye up on a bump, and teeth all the way along. */}
+          <path d={`M ${x - 52} ${y - 46} Q ${x - 62} ${y - 62} ${x - 76} ${y - 54} L ${x - 124} ${y - 40} Q ${x - 134} ${y - 37} ${x - 132} ${y - 28} L ${x - 54} ${y - 24} Z`} {...f(c.color)} />
+          <path d={`M ${x - 54} ${y - 24} L ${x - 126} ${y - 20} Q ${x - 132} ${y - 14} ${x - 122} ${y - 10} L ${x - 54} ${y - 10} Z`} {...f(belly)} />
+          <path d={`M ${x - 130} ${y - 27} l 5 7 l 5 -7 l 5 7 l 5 -7 l 5 7 l 5 -7 l 5 7 l 5 -7 l 5 7 l 5 -7 l 5 7 l 5 -7 l 5 7 l 5 -6 Z`} fill="#fff" stroke={O} strokeWidth={1.5} strokeLinejoin="round" />
+          <ellipse cx={x - 124} cy={y - 37} rx={3} ry={2} fill={O} />
+          <circle cx={x - 70} cy={y - 55} r={9} fill="#fff" {...ink} strokeWidth={2.5} />
+          <circle cx={x - 73} cy={y - 55} r={3.4} fill={O} />
+          <path d={`M ${x - 80} ${y - 65} L ${x - 62} ${y - 60}`} stroke={O} strokeWidth={3.5} strokeLinecap="round" />
         </g>
       );
     },

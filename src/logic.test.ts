@@ -847,6 +847,27 @@ describe('talking heads', () => {
     }
   });
 
+  it('sways the body of whoever is speaking a little, gliding, and leaves listeners still', () => {
+    const { line, at } = talker();
+    const leans: number[] = [];
+    let rise = 0;
+    for (let t = line.start - 0.4; t < line.end + 0.4; t += 1 / FPS) {
+      const [a, b] = ['a', 'b'].map((id) => at(t).find((x) => x.castId === id)!);
+      if (leans.length) expect(Math.abs(a.rotate - leans[leans.length - 1])).toBeLessThan(0.4);
+      leans.push(a.rotate);
+      rise = Math.max(rise, a.lift);
+      expect(b.rotate).toBe(0);
+      expect(b.lift).toBe(0);
+    }
+    expect(Math.max(...leans)).toBeGreaterThan(0.5);
+    expect(Math.min(...leans)).toBeLessThan(-0.5);
+    expect(Math.max(...leans.map(Math.abs))).toBeLessThanOrEqual(1.3);
+    expect(rise).toBeGreaterThan(0.5);
+    expect(rise).toBeLessThanOrEqual(2);
+    expect(leans[0]).toBe(0);
+    expect(leans[leans.length - 1]).toBe(0);
+  });
+
   it('shuts a screaming mouth once the scream is over, and keeps the glare', () => {
     const ep = normalizeEpisode(
       {
@@ -927,7 +948,8 @@ DISSOLVE TO BLACK
 EXT. MAIN STREET - DAY
 DEX: Hi.`);
     expect(ep.scenes.map((s) => s.transition)).toEqual(['fade', 'fade', undefined, 'dissolve']);
-    expect(ep.cast.map((c) => c.name)).toEqual(['Dex']);
+    // The ghost is in the story, as a ghost; the fade is still the screen's.
+    expect(ep.cast.map((c) => [c.name, c.creature])).toEqual([['Dex', undefined], ['Ghost', 'ghost']]);
   });
 
   it('leaves the same words alone when a character says or does them', () => {
@@ -1440,7 +1462,8 @@ describe('acting', () => {
     expect(lying.hipY).toBeUndefined();
     // Stretched out from the feet, leftwards, across the middle of the seat.
     expect(lying.x).toBeGreaterThan(800);
-    expect(who(sc.beats[3].start + 0.1, 'dad').rotate).toBe(0);
+    // Upright again, give or take the sway of talking.
+    expect(Math.abs(who(sc.beats[3].start + 0.1, 'dad').rotate)).toBeLessThan(2);
   });
 
   it('starts a scene lying down, on the floor if there is nothing else', () => {

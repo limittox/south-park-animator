@@ -4,7 +4,7 @@ import type { TimedWord } from '../episode/lipSync';
 import { FRAME_H, FRAME_W, PANEL_W, headTopOf, verticalCamera, VFRAME_H, VFRAME_W, type ActorFrame, type Camera, type Frame, type PropFrame, type SceneFrame, type VehicleFrame } from '../episode/timeline';
 import { CharacterGroup } from '../character/Character';
 import { getGeo, handPos } from '../character/geometry';
-import { HELD, SIDEKICKS } from '../character/parts/held';
+import { creatureFace, creatureSize, HELD, SIDEKICKS } from '../character/parts/held';
 import { BurstShape, WallHole } from './Effects';
 import { DUSK_SKY, getScene, NIGHT_SKY } from '../scenes/backgrounds';
 import { renderKitSet, tintDef, tintFilter } from '../sets/kit';
@@ -48,10 +48,16 @@ function Creature({ a }: { a: ActorFrame }) {
   const g = getGeo(a.c.body, a.c.headShape);
   let n = 0;
   const art = def?.render?.({ c: a.c, g, color: def.defaultColor ?? a.c.heldColor, uid: (name) => `${prefix}-${name}-${n++}`, talk: 0 });
-  const s = a.scale * 1.7;
+  const s = a.scale * creatureSize(a.form);
+  // The drawings face left: turned round when they're heading, or looking, the other way.
+  const right = a.view === 'side' ? !a.flip : (a.flip ? -a.turn : a.turn) > 0;
+  const m = right ? -1 : 1;
+  // In a car it's the face that shows, in the window where a passenger's head would be.
+  const [fx, fy] = creatureFace(a.form);
+  const at = a.riding ? [a.x - m * s * fx, a.y + (g.headCy - 480) * a.scale - s * fy] : [a.x, a.y - a.lift * a.scale];
   return (
-    <g className="sp-char" transform={`translate(${a.x.toFixed(1)} ${(a.y - a.lift * a.scale).toFixed(1)}) scale(${(a.flip ? -s : s).toFixed(3)} ${s.toFixed(3)}) translate(${-(g.cx - 186)} -480)`}>
-      <MirroredPart.Provider value={a.flip}>{art}</MirroredPart.Provider>
+    <g className="sp-char" transform={`translate(${at[0].toFixed(1)} ${at[1].toFixed(1)}) scale(${(m * s).toFixed(3)} ${s.toFixed(3)}) translate(${-(g.cx - 186)} -480)`}>
+      <MirroredPart.Provider value={right}>{art}</MirroredPart.Provider>
     </g>
   );
 }

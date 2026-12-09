@@ -70,6 +70,7 @@ export function scriptWritingPrompt({ crew = [], draft = '' }: PromptContext = {
 - Scenes change with a hard cut. For something softer, put FADE OUT. or DISSOLVE TO: on its own line between two scenes.
 - Leave ordinary camera work to the app, but when a joke needs a particular shot, a stage direction can ask for it: "Close on Gus.", "Zoom in on Gus.", "Crash zoom on Gus." (a sudden zoom for a punchline or a shock), "The camera pans to Tilly.", "The camera follows Gus.", "The camera pulls back."
 - A news report can have a headline across the screen: "The news banner reads \"ALIENS LAND IN TOWN\"."
+- An animal can be a character of its own: start a sentence with it and say what it does ("A large alligator follows them.", "The alligator gets in the car."). The app has an alligator, dog, cat, pig, guinea pig, turtle, hen, hamster, bat and frog, and a ghost, robot and alien. An animal has no lines.
 - A montage is a run of quick moments under one piece of music. Write MONTAGE on its own line (or "MONTAGE - sad music"), then one moment per line, naming the place in each, then END MONTAGE:
 MONTAGE
 - Gus counts money at the bank.
